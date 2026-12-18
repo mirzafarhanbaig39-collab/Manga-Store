@@ -50,7 +50,7 @@ The default production port is 3000; PORT overrides it. Set PUBLIC_ORIGIN to the
 
 ## Vercel
 
-Import the existing GitHub repository once, with main as production branch. Use Vite and the repository root. vercel.json sends API requests to api/handler.js and browser routes to index.html. Use Node 24. Set TURSO_DATABASE_URL and TURSO_AUTH_TOKEN in the production environment only, using a dedicated Turso database. Never prefix secrets with VITE_. Redeploy after changing environment variables. Hosted accounts are separate from local SQLite. Without the two settings guest reading remains available and account writes return 503.
+Import the existing GitHub repository once, with main as production branch. Use Vite and the repository root. vercel.json sends API requests to api/handler.js and browser routes to index.html. Connect a private Vercel Blob store to production with BLOB_READ_WRITE_TOKEN. Never expose the token to the browser. Hosted accounts are separate from local SQLite. Production session records expire after seven days and are removed on logout or access after expiry.
 
 Run npm run test:server and npm test. With Chrome installed and the preview on port 5173 run npx playwright test scripts/reader.spec.cjs --workers=1. Set TEST_ORIGIN to test another deployment.
 

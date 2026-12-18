@@ -1,4 +1,4 @@
-﻿import { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync } from 'node:sqlite';
 import { randomBytes, scrypt as scryptCallback, timingSafeEqual, createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import { mkdirSync } from 'node:fs';
@@ -13,23 +13,55 @@ export function createAuth({ databasePath = '.data/accounts.sqlite', publicOrigi
   let db, opening;
   async function connect() {
     if (process.env.VERCEL) {
-      const { TURSO_DATABASE_URL: url, TURSO_AUTH_TOKEN: authToken } = process.env;
-      if (!url || !authToken) throw Object.assign(new Error('Accounts are not configured yet. You can still read as a guest.'), { status: 503 });
-      const { createClient } = await import('@libsql/client/web');
-      const client = createClient({ url, authToken });
-      await client.executeMultiple(schema);
+      const { get, put, del } = await import('@vercel/blob');
+      const read = async path => {
+        const result = await get(path, { access: 'private', useCache: false });
+        if (!result) return null;
+        return new Response(result.stream).json();
+      };
+      const write = (path, record) => put(path, JSON.stringify(record), {
+        access: 'private', addRandomSuffix: false, allowOverwrite: false,
+        contentType: 'application/json'
+      });
+      const account = email => 'accounts/' + hashToken(email) + '.json';
+      const session = key => 'sessions/' + key + '.json';
       return {
-        close: () => client.close(),
-        prepare: sql => ({
-          get: async (...args) => (await client.execute({ sql, args })).rows[0],
-          run: (...args) => client.execute({ sql, args })
-        })
+        close() {},
+        find: email => read(account(email)),
+        async register(name, email, salt, password_hash) {
+          const id = randomBytes(16).toString('hex');
+          try { await write(account(email), { id, name, email, salt, password_hash }); }
+          catch (error) {
+            if (await read(account(email))) throw Object.assign(error, { code: 'CONSTRAINT' });
+            throw error;
+          }
+          return id;
+        },
+        save: (key, user, expires) => write(session(key), { user: publicUser(user), expires }),
+        remove: key => del(session(key)),
+        async restore(key) {
+          const row = await read(session(key));
+          if (!row) return null;
+          if (row.expires > Date.now()) return row.user;
+          await del(session(key));
+          return null;
+        }
       };
     }
     if (databasePath !== ':memory:') mkdirSync(dirname(databasePath), { recursive: true });
     const local = new DatabaseSync(databasePath);
     local.exec('PRAGMA journal_mode = WAL;' + schema);
-    return local;
+    return {
+      close: () => local.close(),
+      find: email => local.prepare('SELECT * FROM users WHERE email = ?').get(email),
+      register: (...args) => Number(local.prepare('INSERT INTO users (name,email,salt,password_hash) VALUES (?,?,?,?)').run(...args).lastInsertRowid),
+      remove: key => local.prepare('DELETE FROM sessions WHERE token_hash = ?').run(key),
+      save(key, user, expires) {
+        local.prepare('DELETE FROM sessions WHERE expires < ?').run(Date.now());
+        local.prepare('INSERT INTO sessions VALUES (?, ?, ?)').run(key, user.id, expires);
+      },
+      restore: key => local.prepare('SELECT users.* FROM sessions JOIN users ON users.id = sessions.user_id WHERE token_hash = ? AND expires > ?').get(key, Date.now())
+    };
   }
   const attempts = new Map();
   const publicUser = (row) => row ? { id: row.id, name: row.name, email: row.email } : null;
@@ -45,10 +77,9 @@ export function createAuth({ databasePath = '.data/accounts.sqlite', publicOrigi
   }
   async function startSession(req, res, user, status = 200) {
     const previous = tokenOf(req);
-    if (previous) await db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hashToken(previous));
-    await db.prepare('DELETE FROM sessions WHERE expires < ?').run(Date.now());
+    if (previous) await db.remove(hashToken(previous));
     const token = randomBytes(32).toString('hex');
-    await db.prepare('INSERT INTO sessions VALUES (?, ?, ?)').run(hashToken(token), user.id, Date.now() + 7 * 86400000);
+    await db.save(hashToken(token), user, Date.now() + 7 * 86400000);
     json(res, status, { user: publicUser(user) }, { 'Set-Cookie': cookie(req, token, 7 * 86400) });
   }
   return {
@@ -64,14 +95,14 @@ export function createAuth({ databasePath = '.data/accounts.sqlite', publicOrigi
           db = await opening;
         }
         if (req.method === 'GET' && path === '/api/auth/me') {
-          const row = await db.prepare('SELECT users.* FROM sessions JOIN users ON users.id = sessions.user_id WHERE token_hash = ? AND expires > ?').get(hashToken(tokenOf(req)), Date.now());
+          const row = await db.restore(hashToken(tokenOf(req)));
           json(res, 200, { user: publicUser(row) }); return true;
         }
         if (req.method !== 'POST') { json(res, 405, { error: 'Method not allowed.' }); return true; }
         const expectedOrigin = publicOrigin || (process.env.VERCEL ? "https://" : "http://") + req.headers.host;
         if (req.headers.origin !== expectedOrigin) { json(res, 403, { error: 'Please submit this form from MangaVerse.' }); return true; }
         if (path === '/api/auth/logout') {
-          await db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hashToken(tokenOf(req)));
+          await db.remove(hashToken(tokenOf(req)));
           json(res, 200, { user: null }, { 'Set-Cookie': cookie(req, '', 0) }); return true;
         }
         if (!['/api/auth/register', '/api/auth/login'].includes(path)) { json(res, 404, { error: 'Account route not found.' }); return true; }
@@ -92,18 +123,18 @@ export function createAuth({ databasePath = '.data/accounts.sqlite', publicOrigi
         if (path.endsWith('/register')) {
           const name = typeof input.name === 'string' ? input.name.trim() : '';
           if (name.length < 2 || name.length > 60 || password.length < 12) { json(res, 400, { error: 'Use a name of 2–60 characters and a password of at least 12 characters.' }); return true; }
-          if (await db.prepare('SELECT id FROM users WHERE email = ?').get(email)) { json(res, 409, { error: 'Unable to create an account with this email. Try signing in.' }); return true; }
+          if (await db.find(email)) { json(res, 409, { error: 'Unable to create an account with this email. Try signing in.' }); return true; }
           const salt = randomBytes(16).toString('hex');
           const passwordHash = (await scrypt(password, salt, 64, options)).toString('hex');
           try {
-            const result = await db.prepare('INSERT INTO users (name, email, salt, password_hash) VALUES (?, ?, ?, ?)').run(name, email, salt, passwordHash);
-            await startSession(req, res, { id: Number(result.lastInsertRowid), name, email }, 201);
+            const id = await db.register(name, email, salt, passwordHash);
+            await startSession(req, res, { id, name, email }, 201);
           } catch (error) {
             if (error.code?.includes('CONSTRAINT') || /UNIQUE constraint/.test(error.message)) json(res, 409, { error: 'Unable to create an account with this email. Try signing in.' });
             else throw error;
           }
         } else {
-          const user = await db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+          const user = await db.find(email);
           const supplied = await scrypt(password, user?.salt || '00000000000000000000000000000000', 64, options);
           const correct = user && timingSafeEqual(supplied, Buffer.from(user.password_hash, 'hex'));
           if (!correct) { json(res, 401, { error: 'Email or password is incorrect.' }); return true; }
