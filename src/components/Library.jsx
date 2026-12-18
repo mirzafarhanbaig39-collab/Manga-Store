@@ -56,11 +56,16 @@ export function Viewer({id,nav,images,quality,setQuality,links,Page}){
     return ()=>window.removeEventListener('scroll',track)
   },[mode])
   const current=nav?.chapters?.find(c=>c.id===id)
-  const entry={id,page,count,title:nav?.title||'Manga reader',label:current?.attributes?.chapter?'Ch. '+current.attributes.chapter:'Chapter',nav:nav&&{...nav,chapters:nav.chapters?.map(c=>({id:c.id,attributes:{chapter:c.attributes.chapter}}))}}
+  const entry={id,page,count,title:nav?.title||'Manga reader',label:current?.attributes?.chapter?'Ch. '+current.attributes.chapter:'Chapter',nav:nav&&{title:nav.title,seriesId:nav.seriesId,mangaId:nav.mangaId,language:nav.language,chapters:current?[current]:[]}}
   useEffect(()=>{
     save(key,[entry,...read(key,[]).filter(x=>x.id!==id)].slice(0,40))
     if(!scroll&&images[page+size])new Image().src=images[page+size]
-  },[page,key,mode])
+    const url=new URL(window.location.href)
+    if(url.searchParams.has('page')){
+      url.searchParams.set('page',String(page))
+      window.history.replaceState(window.history.state,'',url)
+    }
+  },[page,key,mode,nav])
   useEffect(()=>{
     const arrows=e=>{
       if(!['ArrowLeft','ArrowRight'].includes(e.key)||e.target.closest('input,select,button'))return

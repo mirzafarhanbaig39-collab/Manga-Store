@@ -65,3 +65,14 @@ export async function chapterPages(id, quality = 'dataSaver', signal) {
   return { pages: files.map((file) => `${result.baseUrl}/${folder}/${result.chapter.hash}/${file}`), proxyPages: files.map((_, index) => `/api/reader-page/${id}/${folder}/${index}`) };
 }
 export function clearMangaDexCache() { mangaCache.clear(); manifestCache.clear(); }
+
+export async function chapterContext(id,signal){
+  if(!UUID.test(id))return null
+  const {data}=await request('/chapter/'+id+'?includes[]=manga',signal)
+  const manga=data?.relationships?.find(r=>r.type==='manga')
+  if(!manga||data.id!==id)return null
+  const titles=manga.attributes?.title||{}
+  const series=Object.entries(mappings).find(([,m])=>m.id===manga.id)
+  return {mangaId:manga.id,seriesId:series?.[0],language:data.attributes.translatedLanguage,
+    title:series?.[1].title||titles.en||Object.values(titles)[0]}
+}

@@ -44,7 +44,10 @@ export async function handleRequest(req, res) {
         if (!location) break;
         imageUrl = new URL(location, imageUrl);
       }
-      if (!imageResponse.ok || !imageResponse.headers.get('content-type')?.startsWith('image/')) { res.writeHead(502).end(); return; }
+      if (!imageResponse.ok || !imageResponse.headers.get('content-type')?.startsWith('image/')) {
+        cache.delete(manifestUrl);
+        res.writeHead(502).end(); return;
+      }
       const chunks = []; let size = 0;
       for await (const chunk of imageResponse.body) { size += chunk.length; if (size > 20 * 1024 * 1024) { res.writeHead(502).end(); return; } chunks.push(Buffer.from(chunk)); }
       res.writeHead(200, { 'Content-Type': imageResponse.headers.get('content-type'), 'Cache-Control': 'private, max-age=300' }); res.end(Buffer.concat(chunks)); return;

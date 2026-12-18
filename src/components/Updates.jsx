@@ -11,12 +11,12 @@ export function Updates(){
           const manga=c.relationships?.find(x=>x.type==='manga')
           const a=c.attributes
           if(!manga?.attributes?.title||!a.pages||a.externalUrl||a.isUnavailable||found.has(manga.id))continue
-          found.set(manga.id,{id:c.id,title:manga.attributes.title.en||Object.values(manga.attributes.title)[0],number:a.chapter,date:a.readableAt})
+          found.set(manga.id,{mangaId:manga.id,id:c.id,title:manga.attributes.title.en||Object.values(manga.attributes.title)[0],number:a.chapter,date:a.readableAt})
         }
         set([...found.values()].slice(0,6))
       }).catch(()=>{})
     return ()=>controller.abort()
   },[])
   if(!rows.length)return null
-  return <section className="shelf"><p className="eyebrow">MANGADEX / ENGLISH</p><h2>Latest chapter updates</h2><div className="shelfGrid">{rows.map(r=><Link key={r.id} to={'/read/'+r.id} state={{title:r.title}}><b>{r.title}</b><span>Chapter {r.number||'Special'} · {new Date(r.date).toLocaleDateString()}</span></Link>)}</div></section>
+  return <section className="shelf"><p className="eyebrow">MANGADEX / ENGLISH</p><h2>Latest chapter updates</h2><div className="shelfGrid">{rows.map(r=><Link key={r.id} to={'/read/'+r.id} state={{title:r.title,mangaId:r.mangaId,language:'en'}}><b>{r.title}</b><span>Chapter {r.number||'Special'} · {new Date(r.date).toLocaleDateString()}</span></Link>)}</div></section>
 }

@@ -484,7 +484,7 @@ function SeriesDetails({ catalog, favorites, onToggle }) {
           ? "Full synopsis and publication details will appear when AniList is available."
           : "AniList does not provide a synopsis for this series.")}</div>
         <div className="hero-actions"><button type="button" className={`button button-outline ${favorites.some((item) => item.id === media.id) ? "is-saved" : ""}`} onClick={() => onToggle(media)}><Heart size={16} fill={favorites.some((item) => item.id === media.id) ? "currentColor" : "none"} /> {favorites.some((item) => item.id === media.id) ? "In favorites" : "Add to favorites"}</button>
-          {media.siteUrl && <a className="button button-ghost" href={media.siteUrl} target="_blank" rel="noreferrer">AniList page <ArrowUpRight size={15} /></a>}</div>
+          {media.type !== "MANGA" && media.siteUrl && <a className="button button-ghost" href={media.siteUrl} target="_blank" rel="noreferrer">AniList page <ArrowUpRight size={15} /></a>}</div>
         <ReadSeriesLink media={media} />
       </div>
     </div>
