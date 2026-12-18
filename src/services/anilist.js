@@ -1,4 +1,4 @@
-const API_URL = "https://graphql.anilist.co";
+const API_URL = "/api/anilist";
 const CACHE_KEY = "mangaverse-anilist-catalog-v2";
 
 const MEDIA_FIELDS = `
@@ -73,23 +73,6 @@ const CURATED_FIELDS = `
   bannerImage startDate { year month day } updatedAt
   title { romaji english native } siteUrl
 `;
-
-function createCuratedBatch(series, batchIndex) {
-  const variables = {};
-  const declarations = [];
-  const fields = series.map((item, index) => {
-    const variable = `search${index}`;
-    variables[variable] = item.search;
-    declarations.push(`$${variable}: String!`);
-    return `series${index}: Page(page: 1, perPage: 8) {
-      media(type: MANGA, search: $${variable}, sort: SEARCH_MATCH, isAdult: false) { ${CURATED_FIELDS} }
-    }`;
-  });
-  return {
-    variables,
-    query: `query MangaVerseCurated${batchIndex}(${declarations.join(", ")}) { ${fields.join("\n")} }`,
-  };
-}
 
 function normalizeTitle(value = "") {
   return value.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -202,15 +185,19 @@ function normalizeMedia(items) {
 }
 
 export async function fetchAniListCatalog({ signal, fetchImpl } = {}) {
-  const batches = [];
-  for (let index = 0; index < CURATED_SERIES.length; index += 5) {
-    batches.push(CURATED_SERIES.slice(index, index + 5));
-  }
-  const requests = batches.map((batch, index) => createCuratedBatch(batch, index));
-  const [data, ...curatedData] = await Promise.all([
+  // Two requests per refresh instead of five concurrent search batches.
+  const ids = [30013, 87216, 105398, 101517, 30011, 53390, 30012, 105778, 106130, 30021, 30042, 102988, 85486, 86123, 30026, 108556, 30642, 30002];
+  const requests = [{ query: `query MangaVerseCurated0($ids: [Int]) { curatedManga: Page(perPage: 24) { media(id_in: $ids, type: MANGA, isAdult: false) { ${CURATED_FIELDS} } } }`, variables: { ids } }];
+  const results = await Promise.allSettled([
     postGraphQL(CATALOG_QUERY, {}, signal, fetchImpl),
     ...requests.map(({ query, variables }) => postGraphQL(query, variables, signal, fetchImpl)),
   ]);
+  if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+  const successful = results.filter((result) => result.status === "fulfilled");
+  if (!successful.length) throw results[0].reason;
+  const data = results[0].status === "fulfilled" ? results[0].value : {};
+  const curatedData = results.slice(1).filter((result) => result.status === "fulfilled").map((result) => result.value);
+  const warnings = results.filter((result) => result.status === "rejected").map((result) => result.reason.message);
   const catalog = {
     popularManga: normalizeMedia(data.popularManga?.media),
     curatedManga: chooseCuratedMedia(curatedData),
@@ -221,7 +208,7 @@ export async function fetchAniListCatalog({ signal, fetchImpl } = {}) {
     updatedAnime: normalizeMedia(data.updatedAnime?.media),
   };
   writeCatalogCache(catalog);
-  return { catalog, savedAt: new Date().toISOString(), fromCache: false };
+  return { catalog, savedAt: new Date().toISOString(), fromCache: false, warning: warnings.length ? "Some live feeds could not refresh. Saved titles are still available." : "" };
 }
 
 export function getCachedAniListCatalog() {

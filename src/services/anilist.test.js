@@ -17,7 +17,7 @@ describe("AniList service", () => {
   it("requests catalogue feeds and curated titles, then caches normalized results", async () => {
     const fetchImpl = mockAniListFetch();
     const result = await fetchAniListCatalog({ fetchImpl });
-    expect(fetchImpl).toHaveBeenCalledTimes(5);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
     const request = JSON.parse(fetchImpl.mock.calls[0][1].body);
     expect(request.query).toContain("popularManga");
     expect(request.query).toContain("trendingAnime");
@@ -58,4 +58,12 @@ describe("AniList service", () => {
     await expect(fetchAniListMedia("not-a-number", { fetchImpl })).rejects.toThrow("valid AniList series ID");
     expect(fetchImpl).not.toHaveBeenCalled();
   });
+});
+
+it("retains the main feeds when the curated request fails", async () => {
+  const normal = mockAniListFetch();
+  const fetchImpl = vi.fn((url, options) => JSON.parse(options.body).query.includes("MangaVerseCurated") ? Promise.resolve({ ok: false, status: 429 }) : normal(url, options));
+  const result = await fetchAniListCatalog({ fetchImpl });
+  expect(result.catalog.popularManga).not.toHaveLength(0);
+  expect(result.warning).toContain("Some live feeds");
 });

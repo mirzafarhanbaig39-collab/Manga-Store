@@ -50,7 +50,9 @@ export function StoreProvider({ children }) {
       setCart((current) => {
         const found = current.find((item) => item.id === product.id);
         return found
-          ? current.map((item) => item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item)
+          ? current.map((item) => item.id === product.id
+            ? { ...item, ...product, quantity: item.quantity + 1 }
+            : item)
           : [...current, { ...product, quantity: 1 }];
       });
     },

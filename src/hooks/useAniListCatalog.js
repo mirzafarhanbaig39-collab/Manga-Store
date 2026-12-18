@@ -5,12 +5,13 @@ import { fallbackCatalog, fallbackManga } from "../data/mangaFallback.js";
 const EMPTY_CATALOG = fallbackCatalog;
 
 function completeCatalog(catalog = {}) {
-  const curated = catalog.curatedManga || [];
+  const curated = catalog.curatedManga?.length ? catalog.curatedManga : fallbackCatalog.curatedManga;
   const normalize = (title = "") => title.toLowerCase().replace(/[^a-z0-9]/g, "");
   const titles = curated.map((item) => normalize(item.displayTitle));
   return {
     ...EMPTY_CATALOG,
     ...catalog,
+    ...Object.fromEntries(Object.keys(fallbackCatalog).map((key) => [key, catalog[key]?.length ? catalog[key] : fallbackCatalog[key]])),
     curatedManga: [
       ...curated,
       ...fallbackManga.filter((item) => {
@@ -37,6 +38,7 @@ export function useAniListCatalog() {
       const result = await fetchAniListCatalog({ signal });
       setCatalog(completeCatalog(result.catalog));
       setSavedAt(result.savedAt);
+      setError(result.warning || "");
       setUsingCache(false);
       setUsingFallback(false);
     } catch (requestError) {
@@ -63,5 +65,5 @@ export function useAniListCatalog() {
     return () => controller.abort();
   }, [refresh]);
 
-  return { catalog, savedAt, loading, error, usingCache, usingFallback, refresh };
+  return { catalog, savedAt, loading, error, usingCache, usingFallback, refresh: () => refresh() };
 }

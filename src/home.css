@@ -263,6 +263,9 @@
 .theme-pitch { --art-base: #344c53; --art-light: #d7905c; --art-shadow: #182129; }
 .theme-noir { --art-base: #383541; --art-light: #d5a064; --art-shadow: #14151e; }
 .theme-dusk { --art-base: #4a3e50; --art-light: #d5a05f; --art-shadow: #171a24; }
+.cover-art.has-cover-image { padding: 0; background: #151a27; }
+.cover-art .cover-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cover-art.has-cover-image > :not(.cover-image) { display: none; }
 
 .art-sun {
   position: absolute;

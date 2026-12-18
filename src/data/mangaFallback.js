@@ -1,3 +1,4 @@
+import snapshot from "./catalogSnapshot.json";
 import { getSeriesImage } from "./seriesArt.js";
 
 const series = [
@@ -45,12 +46,12 @@ export const fallbackManga = series.map(([slug, title, genres]) => {
   };
 });
 
+export const snapshotDate = snapshot.savedAt;
 export const fallbackCatalog = {
-  popularManga: fallbackManga,
-  curatedManga: fallbackManga,
-  trendingManga: [],
-  newManga: [],
-  trendingAnime: [],
-  updatedManga: [],
-  updatedAnime: [],
+  ...snapshot.catalog,
+  curatedManga: fallbackManga.map((fallback) => {
+    const normalized = (value) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const live = snapshot.catalog.curatedManga.find((media) => Object.values(media.title || {}).some((title) => normalized(title) === normalized(fallback.displayTitle)) || normalized(media.displayTitle).startsWith(normalized(fallback.displayTitle)));
+    return live ? { ...live, coverUrl: fallback.coverUrl || live.coverUrl, isFallback: true } : fallback;
+  }),
 };

@@ -1,0 +1,9 @@
+{
+  "framework": "vite",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/api/:route*", "destination": "/api/handler?mvroute=:route*" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ]
+}
