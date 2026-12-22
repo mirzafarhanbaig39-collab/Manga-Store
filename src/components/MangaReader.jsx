@@ -76,7 +76,7 @@ export function ChapterList({ media }) {
       }
       if(controller.signal.aborted)return
       setChecks({})
-      navigate(`/read/${chapter.id}`, { state: { chapters: hosted(state.chapters,chapter.id), seriesId: media.id, language, offset, complete:true, mangaId:state.manga.id, total:state.total, title: media.displayTitle || media.title?.english } });
+      navigate(`/read/${chapter.id}`, { state: { chapters: hosted(state.chapters,chapter.id), seriesId: media.id, cover: media.coverUrl || media.coverImage?.large, language, offset, complete:true, mangaId:state.manga.id, total:state.total, title: media.displayTitle || media.title?.english } });
     } catch (error) { setChecks((current) => ({ ...current, [chapter.id]: { error: error.message } })); }
   }
   const query=search.trim().toLowerCase()

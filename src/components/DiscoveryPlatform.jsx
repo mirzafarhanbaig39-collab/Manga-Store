@@ -1,6 +1,7 @@
-import {Available,verified} from './Available'
+import {Available,verified,editions} from './Available'
 import snapshot from '../data/catalogSnapshot.json'
-import {Shelf} from './Library'
+import {ContinueReading,useProgress} from './ContinueReading'
+import {mediaFor} from './ReadingCover'
 import {Updates} from './Updates'
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
@@ -239,6 +240,7 @@ function GenreExplorer({ onSelect }) {
 }
 
 function PopularMangaCollection({ items, favorites, onToggle }) {
+  if(!items.length)return null
   return <section className="discovery-section popular-collection" id="popular-manga">
     <div className="discovery-heading">
       <div><p className="eyebrow">THE ESSENTIAL READING LIST</p><h2>The collection</h2><p className="section-intro">A hand-picked gateway to celebrated manga worlds. Scores and descriptions come from AniList when available.</p></div>
@@ -267,10 +269,32 @@ export function DiscoveryHome({ catalog, loading, error, usingCache, usingFallba
   const genreNavigate = useNavigate();
   const featured = allFeatures[featureIndex]||allFeatures[0];
   const curatedManga = catalog.curatedManga?.length ? catalog.curatedManga : catalog.popularManga;
-  const popularIds = new Set(curatedManga.map((item) => item.id));
-  const trendingManga = catalog.trendingManga;
-  const trendingIds = new Set(trendingManga.map((item) => item.id));
-  const newManga = catalog.newManga;
+  const progress = useProgress()
+  const seen = new Set(progress.active.map(x=>mediaFor(x)?.id || x.nav?.seriesId))
+  const starts = editions.filter(x=>!seen.has(x.media.id))
+  const [showAll,setShowAll]=useState(false)
+  starts.slice(0,showAll?starts.length:5).forEach(x=>seen.add(x.media.id))
+  // Reserve a share of overlapping catalogues for each rail.
+  function take(items,limit=Infinity){
+    const result=[]
+    for(const item of items){
+      if(seen.has(item.id))continue
+      seen.add(item.id)
+      result.push(item)
+      if(result.length===limit)break
+    }
+    return result
+  }
+  const popular=take(catalog.popularManga.length?catalog.popularManga:curatedManga,6)
+  const collection=take(curatedManga,4)
+  const pool=[...catalog.popularManga,...curatedManga,...catalog.trendingManga]
+  const rated=take(pool.filter(x=>x.averageScore).sort((a,b)=>b.averageScore-a.averageScore),5)
+
+  const trendingManga=take(catalog.trendingManga)
+  const newManga=take(catalog.newManga)
+  const updated=take(catalog.updatedManga)
+  const excludedUpdates=new Set([...progress.active.map(x=>x.nav?.mangaId),...verified.filter(x=>seen.has(x.seriesId)).map(x=>x.id)])
+
 
   return <main className="discovery-page">
     <div className="featureShell"><button className="pause" onClick={()=>pause(!paused)}>{paused?"Play":"Pause"}</button><HeroFeature
@@ -283,15 +307,15 @@ export function DiscoveryHome({ catalog, loading, error, usingCache, usingFallba
       onToggle={onToggle}
     /></div>
     <div className="wrap discovery-content">
-      <Shelf/>
-      <Available/>
+      <ContinueReading key={progress.key} progress={progress}/>
+      <Available items={starts} expanded={showAll} setExpanded={setShowAll}/>
       <FreshnessStatus loading={loading} error={error} usingCache={usingCache} usingFallback={usingFallback} savedAt={savedAt} onRefresh={refresh} />
-      <MediaCarousel title="Latest manga updates" eyebrow="RECENT CATALOGUE UPDATES" items={catalog.updatedManga} favorites={favorites} onToggle={onToggle} updated loading={loading} action={{ label: "All manga updates", to: "/updates" }} />
+      <MediaCarousel title="Latest manga updates" eyebrow="RECENT CATALOGUE UPDATES" items={updated} favorites={favorites} onToggle={onToggle} updated loading={loading} action={{ label: "All manga updates", to: "/updates" }} />
       <p className="catalog-footnote">Update dates reflect AniList catalogue record edits, not confirmed chapter or volume publication dates.</p>
-      <MediaCarousel title="Popular manga" eyebrow="POPULARITY ON ANILIST" items={catalog.popularManga.length ? catalog.popularManga : curatedManga} favorites={favorites} onToggle={onToggle} loading={loading} action={{ label: "Browse the collection", to: "/manga" }} />
-      <Updates/>
-      <MediaCarousel title="Top rated manga" eyebrow="READER SCORES" items={[...new Map([...curatedManga,...catalog.popularManga,...trendingManga].filter(m=>m.averageScore).map(m=>[m.id,m])).values()].sort((a,b)=>b.averageScore-a.averageScore).slice(0,12)} favorites={favorites} onToggle={onToggle}/>
-      <PopularMangaCollection items={curatedManga.slice(0, 18)} favorites={favorites} onToggle={onToggle} />
+      <MediaCarousel title="Popular manga" eyebrow="POPULARITY ON ANILIST" items={popular} favorites={favorites} onToggle={onToggle} loading={loading} action={{ label: "Browse the collection", to: "/manga" }} />
+      <Updates excluded={excludedUpdates}/>
+      <MediaCarousel title="Top rated manga" eyebrow="READER SCORES" items={rated} favorites={favorites} onToggle={onToggle}/>
+      <PopularMangaCollection items={collection} favorites={favorites} onToggle={onToggle} />
       <GenreExplorer onSelect={(genre) => genreNavigate(`/manga?genre=${encodeURIComponent(genre)}`)} />
       <MediaCarousel title="Trending manga" eyebrow="READER MOMENTUM ON ANILIST" items={trendingManga} favorites={favorites} onToggle={onToggle} loading={loading} action={{ label: "Explore manga", to: "/manga" }} />
       <MediaCarousel title="New releases" eyebrow="RECENTLY STARTED SERIES" items={newManga} favorites={favorites} onToggle={onToggle} loading={loading} action={{ label: "Browse new series", to: "/manga?sort=new" }} />

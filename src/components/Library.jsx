@@ -6,7 +6,7 @@ import {Bookmark,Maximize,ChevronLeft,ChevronRight} from 'lucide-react'
 export function read(key, fallback){
   try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}
 }
-function save(key,data){try{localStorage.setItem(key,JSON.stringify(data))}catch{}}
+export function save(key,data){try{localStorage.setItem(key,JSON.stringify(data))}catch{}}
 export function useShelf(){
   const auth=useAuth()
   return 'mv-library-'+(auth?.user?.id||'guest')
@@ -16,7 +16,7 @@ export function Shelf({full=false}){
   const history=read(key,[])
   const marks=read(key+'-marks',[])
   const rows=(list)=> <div className="shelfGrid">{list.map(item=><Link key={item.id+'-'+item.page} to={'/read/'+item.id+'?page='+item.page} state={item.nav}>
-    <b>{item.title}</b><span>{item.label} · Page {item.page+1} of {item.count}</span>
+    <b>{item.title}</b><span>{item.label}{item.completed?' · Completed':''} · Page {item.page+1} of {item.count}</span>
     <progress max={item.count} value={item.page+1}/>
   </Link>)}</div>
   if(!full&&!history.length)return null
@@ -56,7 +56,7 @@ export function Viewer({id,nav,images,quality,setQuality,links,Page}){
     return ()=>window.removeEventListener('scroll',track)
   },[mode])
   const current=nav?.chapters?.find(c=>c.id===id)
-  const entry={id,page,count,title:nav?.title||'Manga reader',label:current?.attributes?.chapter?'Ch. '+current.attributes.chapter:'Chapter',nav:nav&&{title:nav.title,seriesId:nav.seriesId,mangaId:nav.mangaId,language:nav.language,chapters:current?[current]:[]}}
+  const entry={id,page,count,title:nav?.title||'Manga reader',label:current?.attributes?.chapter?'Ch. '+current.attributes.chapter:'Chapter',nav:nav&&{cover:nav.cover,title:nav.title,seriesId:nav.seriesId,mangaId:nav.mangaId,language:nav.language,chapters:current?[current]:[]}}
   useEffect(()=>{
     save(key,[entry,...read(key,[]).filter(x=>x.id!==id)].slice(0,40))
     if(!scroll&&images[page+size])new Image().src=images[page+size]
