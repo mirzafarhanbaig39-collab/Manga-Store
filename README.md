@@ -57,3 +57,13 @@ Run npm run test:server and npm test. With Chrome installed and the preview on p
 ## Verified reading limitation
 
 Live testing confirmed a 94-page Berserk chapter manifest and a successful page-image response. The tested One Piece manifest returned 404 despite the chapter remaining in its feed. MangaDex availability varies by title, chapter and language; the app cannot supply pages the source does not provide.
+
+## MangaVerse 3.0
+
+Run the existing build and start the preview with `npm run build` and `npm start`. Set TEST_ORIGIN to http://127.0.0.1:3000 for `npx playwright test scripts`. The browser suites use Chrome and live catalogue services. Run `node scripts/reading-check.mjs` for isolated progress checks.
+
+The /admin route uses the existing HTTP-only session. Set MV_ADMIN_IDS on the server to a comma-separated list of trusted, existing account IDs. Production IDs are generated independently from local SQLite IDs. No ID is authorized by default. Do not use emails or registration order for authorization. Re-deploy after environment changes. The account page only shows the dashboard link for authorized sessions.
+
+Publishing replaces the spotlight selection with up to 12 AniList manga IDs. The server stores IDs and private notes in SQLite locally or the existing private Vercel Blob store in production. Only featured IDs are public. Legacy browser settings are ignored. The dashboard uses explicit publishing and the last successful publish wins.
+
+Recommendations use this browser's library genres. Chapter lists distinguish external releases from in-app MangaDex listings. VIZ editions are curated links, subject to publisher changes and territorial access. API availability is not a rights guarantee.

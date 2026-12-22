@@ -6,9 +6,10 @@ import { dirname } from 'node:path';
 const scrypt = promisify(scryptCallback);
 const hashToken = (value) => createHash('sha256').update(value).digest('hex');
 const options = { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
-export function createAuth({ databasePath = '.data/accounts.sqlite', publicOrigin = process.env.PUBLIC_ORIGIN } = {}) {
+export function createAuth({ databasePath = '.data/accounts.sqlite', adminIds = (process.env.MV_ADMIN_IDS || '').split(',').map(id=>id.trim()), publicOrigin = process.env.PUBLIC_ORIGIN } = {}) {
   const schema = `CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT UNIQUE NOT NULL, salt TEXT NOT NULL, password_hash TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), expires INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS spotlight (id INTEGER PRIMARY KEY, data TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS session_expiration ON sessions(expires);`;
   let db, opening;
   async function connect() {
@@ -27,6 +28,10 @@ export function createAuth({ databasePath = '.data/accounts.sqlite', publicOrigi
       const session = key => 'sessions/' + key + '.json';
       return {
         close() {},
+        spotlight: () => read('editorial/spotlight.json'),
+        publish: data => put('editorial/spotlight.json', JSON.stringify(data), {
+          access: 'private', addRandomSuffix:false, allowOverwrite:true, contentType:'application/json'
+        }),
         find: email => read(account(email)),
         async register(name, email, salt, password_hash) {
           const id = randomBytes(16).toString('hex');
@@ -53,6 +58,8 @@ export function createAuth({ databasePath = '.data/accounts.sqlite', publicOrigi
     local.exec('PRAGMA journal_mode = WAL;' + schema);
     return {
       close: () => local.close(),
+      spotlight: () => JSON.parse(local.prepare('SELECT data FROM spotlight WHERE id=1').get()?.data || 'null'),
+      publish: data => local.prepare('INSERT OR REPLACE INTO spotlight VALUES (1, ?)').run(JSON.stringify(data)),
       find: email => local.prepare('SELECT * FROM users WHERE email = ?').get(email),
       register: (...args) => Number(local.prepare('INSERT INTO users (name,email,salt,password_hash) VALUES (?,?,?,?)').run(...args).lastInsertRowid),
       remove: key => local.prepare('DELETE FROM sessions WHERE token_hash = ?').run(key),
@@ -64,7 +71,8 @@ export function createAuth({ databasePath = '.data/accounts.sqlite', publicOrigi
     };
   }
   const attempts = new Map();
-  const publicUser = (row) => row ? { id: row.id, name: row.name, email: row.email } : null;
+  const isAdmin = row => Boolean(row && adminIds.includes(String(row.id)));
+  const publicUser = (row) => row ? { id: row.id, name: row.name, email: row.email, admin: isAdmin(row) } : null;
   const tokenOf = (req) => req.headers.cookie?.split(';').map((part) => part.trim()).find((part) => part.startsWith('mv_session='))?.slice(11) || '';
   function json(res, status, body, headers = {}) { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers }); res.end(JSON.stringify(body)); }
   function cookie(req, token, age) { return `mv_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${age}${publicOrigin?.startsWith('https://') || process.env.VERCEL || req.socket.encrypted ? '; Secure' : ''}`; }
@@ -90,9 +98,21 @@ export function createAuth({ databasePath = '.data/accounts.sqlite', publicOrigi
         if (path === '/api/auth/me' && req.method === 'GET' && !tokenOf(req)) {
           json(res, 200, { user: null }); return true;
         }
+        const editorial = path === '/api/auth/spotlight';
+        if (editorial && !adminIds.some(Boolean)) {
+          if(req.method==='GET') json(res,200,{featuredIds:[]});
+          else json(res,403,{error:'Administrator access required.'});
+          return true;
+        }
         if (!db) {
           opening ??= connect().catch(error => { opening = null; throw error; });
           db = await opening;
+        }
+        if (editorial && req.method === 'GET') {
+          const data = await db.spotlight() || {featuredIds:[],notes:{}};
+          const user = tokenOf(req) && await db.restore(hashToken(tokenOf(req)));
+          json(res,200,isAdmin(user) ? data : {featuredIds:data.featuredIds});
+          return true;
         }
         if (req.method === 'GET' && path === '/api/auth/me') {
           const row = await db.restore(hashToken(tokenOf(req)));
@@ -101,6 +121,19 @@ export function createAuth({ databasePath = '.data/accounts.sqlite', publicOrigi
         if (req.method !== 'POST') { json(res, 405, { error: 'Method not allowed.' }); return true; }
         const expectedOrigin = publicOrigin || (process.env.VERCEL ? "https://" : "http://") + req.headers.host;
         if (req.headers.origin !== expectedOrigin) { json(res, 403, { error: 'Please submit this form from MangaVerse.' }); return true; }
+        if (editorial) {
+          const user = tokenOf(req) && await db.restore(hashToken(tokenOf(req)));
+          if (!isAdmin(user)) { json(res,403,{error:'Administrator access required.'}); return true; }
+          const {featuredIds,notes} = await body(req);
+          if (!Array.isArray(featuredIds) || featuredIds.length>12 ||
+              !featuredIds.every(id=>Number.isSafeInteger(id)&&id>0)) {
+            json(res,400,{error:'Select up to 12 valid AniList IDs.'}); return true;
+          }
+          const ids = [...new Set(featuredIds)];
+          const safeNotes = Object.fromEntries(ids.map(id=>[id,typeof notes?.[id]==='string'?notes[id].slice(0,100):'']));
+          await db.publish({featuredIds:ids,notes:safeNotes});
+          json(res,200,{published:true}); return true;
+        }
         if (path === '/api/auth/logout') {
           await db.remove(hashToken(tokenOf(req)));
           json(res, 200, { user: null }, { 'Set-Cookie': cookie(req, '', 0) }); return true;

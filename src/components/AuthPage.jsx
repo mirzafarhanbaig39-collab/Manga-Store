@@ -18,9 +18,9 @@ export function AuthPage({ signup = false }) {
   return <main className="login-page wrap"><section className="login-card" aria-labelledby="account-title">
     <p className="eyebrow">YOUR MANGAVERSE</p>
     {loading ? <p role="status">Checking your session...</p> : user ? <>
-      <h1 id="account-title">Hello, <em>{user.name}.</em></h1><p className="login-intro">You’re signed in as {user.email}.</p><p>Your account is ready. Manga reading is free with or without signing in. Favorites currently stay on this device.</p>
+      <h1 id="account-title">Hello, <em>{user.name}.</em></h1><p className="login-intro">You’re signed in as {user.email}.</p><p>Your account is ready. Chapter availability depends on the provider. Favorites currently stay on this device.</p>
       <div className="hero-actions"><Link className="button button-red" to="/manga">Explore manga</Link><Link className="button button-outline" to="/favorites">Your favorites</Link></div>
-      <Shelf full/><button className="button button-outline" disabled={busy} onClick={async () => { setBusy(true); try { await logout(); navigate('/login'); } catch (e) { setError(e.message); } finally { setBusy(false); } }}>Sign out</button>
+      {user.admin&&<Link className="button button-outline" to="/admin">Admin dashboard</Link>}<Shelf full/><button className="button button-outline" disabled={busy} onClick={async () => { setBusy(true); try { await logout(); navigate('/login'); } catch (e) { setError(e.message); } finally { setBusy(false); } }}>Sign out</button>
     </> : <>
       <h1 id="account-title">{signup ? <>Start your <em>next story.</em></> : <>Welcome <em>back.</em></>}</h1>
       <p className="login-intro">{signup ? 'Create your free reader account.' : 'Sign in to your reader account.'}</p>
@@ -35,6 +35,6 @@ export function AuthPage({ signup = false }) {
       <p className="account-note">Reading does not require an account. Account recovery and email verification are not available yet.</p>
     </>}
     {error && <p className="login-status catalog-error" role="alert">{error}</p>}
-    <Link className="text-link" to="/manga">Browse free manga</Link>
+    <Link className="text-link" to="/manga">Browse manga</Link>
   </section></main>;
 }

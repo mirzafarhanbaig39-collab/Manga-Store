@@ -48,7 +48,7 @@ export async function chapterFeed(id, offset = 0, signal, language = 'en') {
   if(!language)params.delete("translatedLanguage[]")
   const result = await request(`/manga/${id}/feed?${params}`, signal);
   if(!Array.isArray(result.data)||!Number.isInteger(result.total))throw new Error('MangaDex returned an incomplete chapter list.')
-  const chapters = result.data.filter((chapter) => !chapter.attributes.isUnavailable && (chapter.attributes.externalUrl || chapter.attributes.pages !== 0));
+  const chapters = result.data.filter((chapter) => !chapter.attributes.isUnavailable && (!chapter.attributes.readableAt || Date.parse(chapter.attributes.readableAt)<=Date.now()) && (chapter.attributes.externalUrl || chapter.attributes.pages !== 0));
   return { chapters, total: result.total, received:result.data.length };
 }
 export async function chapterPages(id, quality = 'dataSaver', signal) {

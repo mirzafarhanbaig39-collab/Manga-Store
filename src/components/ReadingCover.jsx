@@ -1,3 +1,4 @@
+import {DeferredImage} from './DeferredImage'
 ﻿import {useState} from 'react'
 import snapshot from '../data/catalogSnapshot.json'
 import entries from '../data/dex.json'
@@ -14,6 +15,6 @@ export function Cover({media,src}){
   const [failed,setFailed]=useState(false)
   const url=getLocalCover(media||{}) || src || media?.coverUrl || media?.coverImage?.large
   return <div className="reading-art">{url&&!failed
-    ? <img src={url} alt="" loading="lazy" onLoad={e=>e.target.classList.add('ready')} onError={()=>setFailed(true)}/>
+    ? <DeferredImage src={url} alt="" loading="lazy" onLoad={e=>e.target.classList.add('ready')} onError={()=>setFailed(true)}/>
     : <BookOpen aria-hidden="true"/>}</div>
 }

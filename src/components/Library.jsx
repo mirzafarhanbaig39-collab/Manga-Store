@@ -22,7 +22,7 @@ export function Shelf({full=false}){
   if(!full&&!history.length)return null
   return <section className="shelf"><h2>{full?'Reading history':'Continue reading'}</h2>
     {history.length?rows(full?history:history.slice(0,3)):<p>Open a chapter to save your place on this device. <Link to="/manga">Find a series →</Link></p>}
-    {full&&<><h2>Bookmarks</h2>{marks.length?rows(marks):<p>Use the bookmark icon in the reader to save a page.</p>}<Link className="button button-red" to="/favorites">View favorites</Link></>}
+    {full&&<><h2>Bookmarks</h2>{marks.length?rows(marks):<p>Use the bookmark icon in the reader to save a page.</p>}</>}
   </section>
 }
 

@@ -23,9 +23,9 @@ function completeCatalog(catalog = {}) {
 }
 
 export function useAniListCatalog() {
-  const cachedCatalog = getCachedAniListCatalog();
+  const [cachedCatalog] = useState(getCachedAniListCatalog);
   const [catalog, setCatalog] = useState(() => completeCatalog(cachedCatalog?.catalog || fallbackCatalog));
-  const [savedAt, setSavedAt] = useState(() => getCachedAniListCatalog()?.savedAt || null);
+  const [savedAt, setSavedAt] = useState(() => cachedCatalog?.savedAt || null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [usingCache, setUsingCache] = useState(Boolean(cachedCatalog?.catalog));
@@ -61,9 +61,11 @@ export function useAniListCatalog() {
 
   useEffect(() => {
     const controller = new AbortController();
-    refresh(controller.signal);
+    if(cachedCatalog?.catalog && Date.now()-Date.parse(cachedCatalog.savedAt)<300000){
+      setLoading(false)
+    }else refresh(controller.signal);
     return () => controller.abort();
-  }, [refresh]);
+  }, [refresh,cachedCatalog]);
 
   return { catalog, savedAt, loading, error, usingCache, usingFallback, refresh: () => refresh() };
 }

@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { createAuth } from './auth.mjs';
 test('signup, session restoration, logout, wrong-password rejection and login', async () => {
-  const auth = createAuth({ databasePath: ':memory:' });
+  const auth = createAuth({ databasePath: ':memory:', adminIds:['1'] });
   const server = createServer(async (req, res) => { if (!(await auth.handle(req, res, new URL(req.url, 'http://localhost').pathname))) res.writeHead(404).end(); });
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
   const origin = `http://127.0.0.1:${server.address().port}`;
@@ -20,6 +20,13 @@ test('signup, session restoration, logout, wrong-password rejection and login', 
     assert.match(setCookie, /HttpOnly/); assert.match(setCookie, /SameSite=Lax/);
     const cookie = setCookie.split(';')[0];
     const restored = await (await fetch(origin + '/api/auth/me', { headers: { Cookie: cookie } })).json();
+    const spotlight = {featuredIds:[30013],notes:{30013:'Private draft'}};
+    assert.equal((await post('spotlight',spotlight)).status,403);
+    assert.equal((await post('spotlight',{featuredIds:['bad']},cookie)).status,400);
+    assert.equal((await post('spotlight',spotlight,cookie)).status,200);
+    assert.deepEqual(await (await fetch(origin+'/api/auth/spotlight')).json(),{featuredIds:[30013]});
+    const second = await post('register',{...values,email:'another@example.invalid'});
+    assert.equal((await post('spotlight',spotlight,second.headers.get('set-cookie').split(';')[0])).status,403);
     assert.equal(restored.user.name, 'Test Reader');
     assert.equal((await post('register', values)).status, 409);
     assert.equal((await post('logout', {}, cookie)).status, 200);

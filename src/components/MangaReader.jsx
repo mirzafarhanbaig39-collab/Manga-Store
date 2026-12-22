@@ -1,6 +1,6 @@
 import {ChapterRows} from './ChapterRows'
 import {loadIndex,hosted} from '../services/chapterIndex'
-import {Available,verified} from './Available'
+import {Available,verified,editions} from './Available'
 import {useRef} from 'react'
 const names=new Intl.DisplayNames(['en'],{type:'language'})
 function label(code){try{return names.of(code)||code}catch{return code}}
@@ -83,10 +83,14 @@ export function ChapterList({ media }) {
   const rows=state.chapters.filter(({attributes:a})=>
     !query||String(a.chapter||'Special').toLowerCase().includes(query)||(reveal&&a.title?.toLowerCase().includes(query)))
   if(descending)rows.reverse()
-  const internal=state.chapters.filter(c=>!c.attributes.externalUrl).length
+  const edition=editions.find(x=>x.media.id===media.id)
+  const first=Number(state.chapters[0]?.attributes.chapter)
+  const internal=state.chapters.filter(c=>[c,...c.alternatives||[]].some(x=>!x.attributes.externalUrl)).length
   const start=offset<rows.length?offset:0
   return <section className="chapter-section"  id="chapters" aria-label="Read chapters">
-    <div className="chapter-heading"><div><p className="eyebrow">FREE TO READ · NO ACCOUNT REQUIRED</p><h2>Your next chapter starts here.</h2><p>Chapters from MangaDex. Availability depends on the series and translation.</p></div>{state.cover && <img className="latest-cover" src={`/api/cover?url=${encodeURIComponent(state.cover)}`} alt={`${media.displayTitle || media.title?.english} current MangaDex cover`} onError={(e) => { e.currentTarget.hidden = true; }} />}</div>
+    <div className="chapter-heading"><div><p className="eyebrow">MANGADEX · CHAPTER GUIDE</p><h2>Chapter availability</h2><p>In-app chapters are checked with MangaDex before opening. External editions may require a subscription or be region restricted.</p></div>{state.cover && <img className="latest-cover" src={`/api/cover?url=${encodeURIComponent(state.cover)}`} alt={`${media.displayTitle || media.title?.english} current MangaDex cover`} onError={(e) => { e.currentTarget.hidden = true; }} />}</div>
+    {edition&&<a className="button button-outline" target="_blank" rel="noreferrer" href={edition.url}>Chapter {edition.number} on VIZ ↗</a>}
+    {first>1&&<p className="mv-gap">First listed release is chapter {first}. Earlier chapters are missing from this language feed.</p>}
     {languages.length>0&&<label className="chapter-language">Chapter language <select value={language} onChange={(event) => { setLanguage(event.target.value); setSearch(""); setOffset(0); setChecks({}); }}>{languages.map(code=><option key={code} value={code}>{label(code)}</option>)}</select></label>}
     {language!==preferred&&<p>Showing {label(language)} chapters.</p>}
     {['engtl','raw'].map(k=>{const url=safeExternal(manga?.attributes?.links?.[k]);return url&&!/twitter\.com|x\.com\//.test(url)&&<a key={k} className="text-link" style={{marginRight:20}} href={url} target="_blank" rel="noreferrer">{k==='engtl'?'Official English edition':'Original publisher'} ↗</a>})}

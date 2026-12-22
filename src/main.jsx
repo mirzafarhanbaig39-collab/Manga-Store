@@ -7,6 +7,8 @@ import "./index.css";
 import "./home.css";
 import "./discovery.css";
 import "./cinema.css";
+import "@fontsource-variable/manrope/index.css";
+import "./verse.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>

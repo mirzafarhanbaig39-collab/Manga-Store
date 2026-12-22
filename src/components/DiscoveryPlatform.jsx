@@ -1,17 +1,23 @@
-import {Available,verified,editions} from './Available'
+import {DeferredImage} from './DeferredImage'
+import {RankingList} from './RankingList'
+import {homeShelves} from '../utils/homeShelves'
+import {useAuth} from '../context/AuthContext'
+import {useSpotlight} from '../hooks/useSpotlight'
+import {lazy,Suspense} from 'react'
+const SeriesManagement=lazy(()=>import('../pages/AdminDashboard').then(m=>({default:m.SeriesManagement})))
+import {titleOf,imageOf,cleanDescription,mediaHasGenre,MediaImage,FavoriteButton,ReadSeriesLink,MediaCard} from './MediaCard'
+import {Available} from './Available'
 import snapshot from '../data/catalogSnapshot.json'
 import {ContinueReading,useProgress} from './ContinueReading'
-import {mediaFor} from './ReadingCover'
 import {Updates} from './Updates'
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Heart, RefreshCw, Search, Settings2, Star } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Heart, RefreshCw, Search, Star } from "lucide-react";
 import { fetchAniListMedia, searchAniList } from "../services/anilist.js";
-import { getLocalCover } from "../data/seriesArt.js";
-import { ChapterList } from "./MangaReader.jsx";
+import {seriesArt} from "../data/seriesArt.js";
+const ChapterList=lazy(()=>import('./MangaReader').then(m=>({default:m.ChapterList})))
 
 const FAVORITES_KEY = "mangaverse-anilist-favorites-v1";
-const MANAGEMENT_KEY = "mangaverse-series-management-v1";
 const GENRES = [
   "Action", "Adventure", "Fantasy", "Romance", "Horror", "Mystery",
   "Thriller", "Comedy", "Supernatural", "Sci-Fi", "Sports", "Martial Arts",
@@ -51,95 +57,11 @@ function useFavorites() {
   return { favorites, toggleFavorite };
 }
 
-function useManagement() {
-  const [settings, setSettings] = useState(() => readLocal(
-    MANAGEMENT_KEY,
-    { featuredIds: [], customMedia: [], notes: {} },
-    (value) => value && Array.isArray(value.featuredIds) &&
-      Array.isArray(value.customMedia) && value.notes && typeof value.notes === "object",
-  ));
-  useEffect(() => {
-    window.localStorage.setItem(MANAGEMENT_KEY, JSON.stringify(settings));
-  }, [settings]);
-  return [settings, setSettings];
-}
-
-function titleOf(media) {
-  return media.displayTitle || media.title?.english || media.title?.romaji || media.title?.native || "Untitled";
-}
-
-function imageOf(media) {
-  return media.coverUrl || media.coverImage?.extraLarge || media.coverImage?.large || media.coverImage?.medium || "";
-}
-
-function cleanDescription(description = "") {
-  if (typeof description !== "string") return "";
-  return description.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-}
-
-function mediaHasGenre(media, genre) {
-  return media.genres?.includes(genre) || media.tags?.some((tag) => tag.name === genre);
-}
-
-function MediaImage({ media, className = "", eager = false }) {
-  const candidates = [...new Set([getLocalCover(media), imageOf(media), media.coverImage?.large, media.coverImage?.medium].filter(Boolean))];
-  const [index, setIndex] = useState(0);
-  const image = candidates[index];
-  useEffect(() => setIndex(0), [media.id, media.coverUrl]);
-  return <div className={`media-image ${!image ? "media-image-fallback" : ""} ${className}`}>
-    {image ? <img src={image.startsWith("https://") ? `/api/cover?url=${encodeURIComponent(image)}` : image} alt={`${titleOf(media)} manga cover`} loading={eager ? "eager" : "lazy"} decoding="async" referrerPolicy="no-referrer" onError={() => setIndex((value) => value + 1)} /> : <div className="media-image-fallback-art" role="img" aria-label={`${titleOf(media)} cover artwork unavailable`}><span>{media.genres?.[0] || "MANGAVERSE"}</span><strong>{titleOf(media)}</strong><small>Cover unavailable</small></div>}
-  </div>;
-}
-
-function FavoriteButton({ media, favorites, onToggle }) {
-  const saved = favorites.some((item) => item.id === media.id);
-  return <button
-    type="button"
-    className={`media-favorite ${saved ? "is-saved" : ""}`}
-    aria-label={saved ? `Remove ${titleOf(media)} from favorites` : `Add ${titleOf(media)} to favorites`}
-    aria-pressed={saved}
-    onClick={() => onToggle(media)}
-  ><Heart size={17} fill={saved ? "currentColor" : "none"} /></button>;
-}
-
-function ReadSeriesLink({ media }) {
-  const lang=new URLSearchParams(useLocation().search).get('lang')
-  return <Link className="media-add-button" to={`/series/${media.id}${media.type === "MANGA" ? (lang?"?lang="+encodeURIComponent(lang):"")+"#chapters" : ""}`}>{media.type === "MANGA" ? "Read chapters" : "Explore anime"}</Link>;
-}
-
-function MediaCard({ media, favorites, onToggle, updated = false }) {
-  const date = media.updatedDate || (media.updatedAt ? new Date(media.updatedAt * 1000).toISOString() : "");
-  const year = media.startDate?.year;
-  return <article className="media-card">
-    <div className="media-card-art">
-      <Link to={`/series/${media.id}`} aria-label={`View details for ${titleOf(media)}`}>
-        <MediaImage media={media} />
-      </Link>
-      <FavoriteButton media={media} favorites={favorites} onToggle={onToggle} />
-      {updated && date && <span className="media-update-tag">CATALOGUE RECORD</span>}
-    </div>
-    <div className="media-card-copy">
-      <div className="media-card-meta">
-        <span>{media.genres?.slice(0, 2).join(" · ") || media.type}</span>
-        {media.averageScore != null
-          ? <span className="media-rating"><Star size={12} fill="currentColor" /> {(media.averageScore / 10).toFixed(1)}</span>
-          : <span className="media-rating">No score</span>}
-      </div>
-      <Link className="media-title" to={`/series/${media.id}`}>{titleOf(media)}</Link>
-      <p className="media-card-description">{cleanDescription(media.description) || "Explore the series, its publication details and related stories."}</p>
-      <div className="media-card-footer"><span>{year || media.status?.replaceAll("_", " ").toLowerCase() || "AniList title"}{media.chapters ? ` · ${media.chapters} chapters` : ""}</span>
-        {updated && date && <time dateTime={date}>{new Date(date).toLocaleDateString()}</time>}
-      </div>
-      <ReadSeriesLink media={media} />
-    </div>
-  </article>;
-}
-
 function MediaCarousel({ title, eyebrow, items = [], favorites, onToggle, updated = false, action, loading = false }) {
   const railRef = useRef(null);
   const pointer = useRef(null);
   const dragged = useRef(false);
-  const scroll = (direction) => railRef.current?.scrollBy({ left: direction * railRef.current.clientWidth * 0.8, behavior: "smooth" });
+  const scroll = (direction) => railRef.current?.scrollBy({ left: direction * railRef.current.clientWidth * 0.8, behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches?"instant":"smooth" });
   if(!items.length&&!loading)return null;
   return <section className="discovery-section" role="region" aria-label={`${title} carousel`}>
     <div className="discovery-heading">
@@ -203,7 +125,7 @@ function FreshnessStatus({ loading, error, usingCache, usingFallback, savedAt, o
     <span>{loading ? "Connecting to AniList…" : usingFallback ? "Showing the saved manga collection" : usingCache ? "Showing saved catalogue data" : "Live catalogue from AniList"}</span>
     {savedAt && <span>Last fetched {new Date(savedAt).toLocaleString()}</span>}
     {error && <span className="catalog-error">{error}</span>}
-    <button type="button" className="text-link" onClick={onRefresh} disabled={loading}><RefreshCw size={14} /> Retry</button>
+    <button type="button" className="text-link" onClick={onRefresh} disabled={loading}><RefreshCw size={14} /> {error?"Retry":"Refresh"}</button>
   </div>;
 }
 
@@ -214,14 +136,14 @@ function HeroFeature({ media, index, total, onPrevious, onNext, favorites, onTog
       <Link className="button button-red" to="/manga">Browse manga <ArrowRight size={16} /></Link>
     </div>
   </section>;
-  return <section className="spot" onPointerMove={e=>{if(e.pointerType==='mouse')e.currentTarget.style.setProperty('--shift',(e.clientX/window.innerWidth-.5)*16+'px')}}>
+  return <section className="spot" onPointerMove={e=>{if(e.pointerType==='mouse'&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)e.currentTarget.style.setProperty('--shift',(e.clientX/window.innerWidth-.5)*16+'px')}}>
     <div className="panorama" key={'art'+media.id} style={{backgroundImage:'url("'+([30013,87216,105398,101517].includes(media.id)?'/featured/'+media.id+'.jpg':media.bannerImage?'/api/cover?url='+encodeURIComponent(media.bannerImage):imageOf(media))+'")'}}/>
     <div className="wrap stage">
       <div className="pitch" key={media.id}><p className="eyebrow">✦　FEATURED MANGA　 /　0{index+1}</p>
       <h1>{titleOf(media)}</h1>
       <div className="facts">{media.averageScore&&<b>★ {(media.averageScore/10).toFixed(1)}</b>} {media.genres?.slice(0,3).join('　·　')}　{media.startDate?.year}</div>
       <p className="intro">{cleanDescription(media.description).split('!~')[0].slice(0,220)}</p>
-      <div className="hero-actions"><Link className="button button-red" to={'/series/'+media.id+'#chapters'}>{verified.some(x=>x.seriesId===media.id)?"Read now":"Check availability"} <ArrowRight size={17}/></Link><Link className="button button-outline" to={'/series/'+media.id}>Series details</Link><FavoriteButton media={media} favorites={favorites} onToggle={onToggle}/></div></div>
+      <div className="hero-actions"><Link className="button button-red" to={'/series/'+media.id+'#chapters'}>View chapters <ArrowRight size={17}/></Link><Link className="button button-outline" to={'/series/'+media.id}>Series details</Link><FavoriteButton media={media} favorites={favorites} onToggle={onToggle}/></div></div>
       <div className="poster" key={'cover'+media.id}><MediaImage media={media} eager/></div>
       <div className="switcher"><button aria-label="Previous featured series" onClick={onPrevious}><ArrowLeft/></button>{Array.from({length:total},(_,i)=><i key={i} className={i===index?'lit':''}/>)}<button aria-label="Next featured series" onClick={onNext}><ArrowRight/></button></div>
     </div></section>
@@ -230,74 +152,39 @@ function HeroFeature({ media, index, total, onPrevious, onNext, favorites, onTog
 function GenreExplorer({ onSelect }) {
   return <section className="discovery-section genre-explorer" id="genres">
     <div className="discovery-heading">
-      <div><p className="eyebrow">PICK A PATH</p><h2>Explore by genre.</h2><p className="section-intro">Find the kind of story you’re in the mood for.</p></div>
+      <div><p className="eyebrow">PICK A PATH</p><h2>Explore by Genre</h2><p className="section-intro">Find the kind of story you’re in the mood for.</p></div>
       <Link className="text-link" to="/manga">All manga <ArrowRight size={15} /></Link>
     </div>
     <div className="discovery-genres">{GENRES.map((genre, index) => <button className={`genre-tile genre-tone-${index % 6}`} key={genre} type="button" onClick={() => onSelect(genre)}>
-      <span className="genre-tile-index">{String(index + 1).padStart(2, "0")}</span><strong>{genre}</strong><ArrowUpRight size={16} />
+      <DeferredImage alt="" src={seriesArt[['jujutsu-kaisen','one-piece','solo-leveling','spy-x-family','chainsaw-man','death-note','attack-on-titan','dragon-ball','bleach','my-hero-academia','blue-lock','naruto'][index]]}/><strong>{genre}</strong><ArrowUpRight size={16} />
     </button>)}</div>
-  </section>;
-}
-
-function PopularMangaCollection({ items, favorites, onToggle }) {
-  if(!items.length)return null
-  return <section className="discovery-section popular-collection" id="popular-manga">
-    <div className="discovery-heading">
-      <div><p className="eyebrow">THE ESSENTIAL READING LIST</p><h2>The collection</h2><p className="section-intro">A hand-picked gateway to celebrated manga worlds. Scores and descriptions come from AniList when available.</p></div>
-      <Link className="text-link" to="/manga">Browse the collection <ArrowRight size={15} /></Link>
-    </div>
-    <div className="discovery-popular-grid">{items.map((media) => <MediaCard key={media.id} media={media} favorites={favorites} onToggle={onToggle} />)}</div>
   </section>;
 }
 
 export function DiscoveryHome({ catalog, loading, error, usingCache, usingFallback, savedAt, refresh, favorites, onToggle, settings }) {
   const allFeatures = useMemo(() => {
     const mangaItems = catalog.curatedManga?.length ? catalog.curatedManga : catalog.popularManga;
-    const combined = [...settings.customMedia, ...mangaItems];
+    const combined = [...new Map([...settings.customMedia,...Object.values(catalog).flat()].map(m=>[m.id,m])).values()];
     const ids = new Set(settings.featuredIds);
-    const selected = combined.filter((item) => ids.has(item.id) && item.type === "MANGA");
+    const selected = [...ids].map(id=>combined.find(m=>m.id===id&&m.type==="MANGA")).filter(Boolean);
     return selected.length ? selected : mangaItems.slice(0, 4);
   }, [catalog, settings]);
-  const [paused,pause]=useState(false);
+  const [paused,pause]=useState(true);
   const [featureIndex, setFeatureIndex] = useState(0);
   useEffect(() => setFeatureIndex(0), [allFeatures.length]);
   useEffect(() => {
-    if (paused || allFeatures.length < 2 || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return undefined;
+    if (paused || allFeatures.length < 2) return undefined;
     const timer = window.setInterval(() => setFeatureIndex((index) => (index + 1) % allFeatures.length), 8000);
     return () => window.clearInterval(timer);
   }, [allFeatures.length,paused]);
   const genreNavigate = useNavigate();
   const featured = allFeatures[featureIndex]||allFeatures[0];
-  const curatedManga = catalog.curatedManga?.length ? catalog.curatedManga : catalog.popularManga;
   const progress = useProgress()
-  const seen = new Set(progress.active.map(x=>mediaFor(x)?.id || x.nav?.seriesId))
-  const starts = editions.filter(x=>!seen.has(x.media.id))
   const [showAll,setShowAll]=useState(false)
-  starts.slice(0,showAll?starts.length:5).forEach(x=>seen.add(x.media.id))
-  // Reserve a share of overlapping catalogues for each rail.
-  function take(items,limit=Infinity){
-    const result=[]
-    for(const item of items){
-      if(seen.has(item.id))continue
-      seen.add(item.id)
-      result.push(item)
-      if(result.length===limit)break
-    }
-    return result
-  }
-  const popular=take(catalog.popularManga.length?catalog.popularManga:curatedManga,6)
-  const collection=take(curatedManga,4)
-  const pool=[...catalog.popularManga,...curatedManga,...catalog.trendingManga]
-  const rated=take(pool.filter(x=>x.averageScore).sort((a,b)=>b.averageScore-a.averageScore),5)
-
-  const trendingManga=take(catalog.trendingManga)
-  const newManga=take(catalog.newManga)
-  const updated=take(catalog.updatedManga)
-  const excludedUpdates=new Set([...progress.active.map(x=>x.nav?.mangaId),...verified.filter(x=>seen.has(x.seriesId)).map(x=>x.id)])
-
-
+  const {starts,trending,popular,recent,ranked,picks,personalized,excluded}=homeShelves(catalog,progress,favorites,showAll)
+  const cards={favorites,onToggle,loading}
   return <main className="discovery-page">
-    <div className="featureShell"><button className="pause" onClick={()=>pause(!paused)}>{paused?"Play":"Pause"}</button><HeroFeature
+    <div className="featureShell" onFocus={()=>pause(true)}><button className="pause" aria-label={paused?"Play featured carousel":"Pause featured carousel"} onFocus={e=>e.stopPropagation()} onClick={()=>pause(!paused)}>{paused?"Play":"Pause"}</button><HeroFeature
       media={featured}
       index={featureIndex}
       total={allFeatures.length}
@@ -307,20 +194,17 @@ export function DiscoveryHome({ catalog, loading, error, usingCache, usingFallba
       onToggle={onToggle}
     /></div>
     <div className="wrap discovery-content">
+      <RankingList items={trending} trending/>
       <ContinueReading key={progress.key} progress={progress}/>
       <Available items={starts} expanded={showAll} setExpanded={setShowAll}/>
-      <FreshnessStatus loading={loading} error={error} usingCache={usingCache} usingFallback={usingFallback} savedAt={savedAt} onRefresh={refresh} />
-      <MediaCarousel title="Latest manga updates" eyebrow="RECENT CATALOGUE UPDATES" items={updated} favorites={favorites} onToggle={onToggle} updated loading={loading} action={{ label: "All manga updates", to: "/updates" }} />
-      <p className="catalog-footnote">Update dates reflect AniList catalogue record edits, not confirmed chapter or volume publication dates.</p>
-      <MediaCarousel title="Popular manga" eyebrow="POPULARITY ON ANILIST" items={popular} favorites={favorites} onToggle={onToggle} loading={loading} action={{ label: "Browse the collection", to: "/manga" }} />
-      <Updates excluded={excludedUpdates}/>
-      <MediaCarousel title="Top rated manga" eyebrow="READER SCORES" items={rated} favorites={favorites} onToggle={onToggle}/>
-      <PopularMangaCollection items={collection} favorites={favorites} onToggle={onToggle} />
-      <GenreExplorer onSelect={(genre) => genreNavigate(`/manga?genre=${encodeURIComponent(genre)}`)} />
-      <MediaCarousel title="Trending manga" eyebrow="READER MOMENTUM ON ANILIST" items={trendingManga} favorites={favorites} onToggle={onToggle} loading={loading} action={{ label: "Explore manga", to: "/manga" }} />
-      <MediaCarousel title="New releases" eyebrow="RECENTLY STARTED SERIES" items={newManga} favorites={favorites} onToggle={onToggle} loading={loading} action={{ label: "Browse new series", to: "/manga?sort=new" }} />
-      <MediaCarousel title="Trending anime" eyebrow="FROM PAGE TO SCREEN" items={catalog.trendingAnime} favorites={favorites} onToggle={onToggle} loading={loading} action={{ label: "Browse anime", to: "/anime" }} />
-      <MediaCarousel title="Recently updated anime" eyebrow="ANILIST CATALOGUE ACTIVITY" items={catalog.updatedAnime} favorites={favorites} onToggle={onToggle} updated loading={loading} action={{ label: "Latest anime updates", to: "/updates" }} />
+      <div className="split-list"><Updates excluded={excluded}/><RankingList items={ranked}/></div>
+      <div id="popular-manga">
+        <MediaCarousel title="Popular manga" items={popular} {...cards} action={{label:"All manga",to:"/manga"}}/>
+        <MediaCarousel title="New releases" items={recent} {...cards} action={{label:"Newest",to:"/manga?sort=new"}}/>
+      </div>
+      <GenreExplorer onSelect={genre=>genreNavigate('/manga?genre='+encodeURIComponent(genre))}/>
+      <div id="picks"><MediaCarousel title={personalized?"Recommended for you":"Discover more"} eyebrow={personalized?"INSPIRED BY YOUR LIBRARY":"READER FAVORITES"} items={picks} {...cards}/></div>
+      <FreshnessStatus loading={loading} error={error} usingCache={usingCache} usingFallback={usingFallback} savedAt={savedAt} onRefresh={refresh}/>
     </div>
   </main>;
 }
@@ -329,6 +213,9 @@ function BrowsePage({ catalog, favorites, onToggle, type }) {
   const location = useLocation();
   const navigate = useNavigate();
   const params = new URLSearchParams(location.search);
+  const letter=params.get('letter')
+  const [limit,setLimit]=useState(24)
+  useEffect(()=>setLimit(24),[location.search])
   const [genre, setGenre] = useState(params.get("genre") || "");
   const [query, setQuery] = useState(params.get("q") || "");
   const [status, setStatus] = useState(params.get("status") || "");
@@ -347,6 +234,7 @@ function BrowsePage({ catalog, favorites, onToggle, type }) {
     const unique = [...new Map(allMedia.map((media) => [media.id, media])).values()];
     const term = query.trim().toLowerCase();
     const filtered = unique.filter((media) =>
+      (!letter || titleOf(media).toUpperCase().startsWith(letter.toUpperCase())) &&
       (!term || titleOf(media).toLowerCase().includes(term)) &&
       (!genre || mediaHasGenre(media, genre)) &&
       (!status || media.status === status),
@@ -356,10 +244,10 @@ function BrowsePage({ catalog, favorites, onToggle, type }) {
     if (sort === "title") filtered.sort((a, b) => titleOf(a).localeCompare(titleOf(b)));
     if (sort === "new") filtered.sort((a, b) => (b.startDate?.year || 0) - (a.startDate?.year || 0));
     return filtered;
-  }, [allMedia, genre, query, sort, status]);
+  }, [allMedia, genre, query, sort, status,letter]);
   function updateFilter(key, value) {
     const next = new URLSearchParams();
-    const values = { lang:params.get("lang"), genre, q: query.trim(), status, sort, [key]: value };
+    const values = { letter,lang:params.get("lang"), genre, q: query.trim(), status, sort, [key]: value };
     Object.entries(values).forEach(([name, item]) => {
       if (item) next.set(name, item);
     });
@@ -368,6 +256,7 @@ function BrowsePage({ catalog, favorites, onToggle, type }) {
   const heading = type === "ANIME" ? "Explore anime." : "Explore manga.";
   return <main className="wrap discovery-listing">
     <div className="page-banner"><p className="eyebrow">MANGAVERSE DISCOVERY · {type}</p><h1>{heading}</h1><p>Search real catalogue entries, explore by genre and find your next series.</p></div>
+    {letter&&<Link className="text-link" to="/manga?sort=title">Starts with {letter} · Clear filter ×</Link>}
     <div className="discovery-filters">
       <label className="browse-search"><span>Title</span><input aria-label="Search titles" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by title" /></label>
       <label><span>Genre</span><select aria-label="Filter series by genre" value={genre} onChange={(event) => { setGenre(event.target.value); updateFilter("genre", event.target.value); }}><option value="">All genres</option>{GENRES.map((item) => <option key={item}>{item}</option>)}</select></label>
@@ -377,7 +266,7 @@ function BrowsePage({ catalog, favorites, onToggle, type }) {
       <span className="filter-count">{items.length} titles</span>
     </div>
     {items.length
-      ? <div className="discovery-grid">{items.map((media) => <MediaCard key={media.id} media={media} favorites={favorites} onToggle={onToggle} />)}</div>
+      ? <><div className="discovery-grid">{items.slice(0,limit).map((media) => <MediaCard key={media.id} media={media} favorites={favorites} onToggle={onToggle} />)}</div>{limit<items.length&&<button className="button button-outline" onClick={()=>setLimit(limit+24)}>Show more titles</button>}</>
       : <div className="media-empty"><h2>No titles match those filters.</h2><p>Try a different title, genre or publication status.</p></div>}
   </main>;
 }
@@ -489,9 +378,9 @@ function SeriesDetails({ catalog, favorites, onToggle }) {
   return <main className="wrap series-detail-page">
     <Link className="text-link" to={media.type === "ANIME" ? "/anime" : "/manga"}><ArrowLeft size={15} /> Back to {media.type === "ANIME" ? "anime" : "manga"}</Link>
     <div className="series-detail-grid" style={media.bannerImage?{backgroundImage:'linear-gradient(95deg,var(--ink),color-mix(in srgb,var(--ink) 84%,transparent)),url("/api/cover?url='+encodeURIComponent(media.bannerImage)+'")'}:{}}>
-      <div className="series-detail-cover"><MediaImage media={media} /></div>
+      <div className="series-detail-cover"><MediaImage media={media} eager /></div>
       <div className="series-detail-copy">
-        <p className="eyebrow">{media.type} · {media.format || "SERIES"}</p><h1>{titleOf(media)}</h1>
+        <p className="eyebrow">{media.format || media.type} · SERIES GUIDE</p><h1>{titleOf(media)}</h1>
         {media.title?.native && <p className="series-native-title">{media.title.native}</p>}
         <p className="series-genres">{media.genres?.join(" · ")}</p>
         <div className="series-facts">{media.averageScore != null
@@ -512,80 +401,30 @@ function SeriesDetails({ catalog, favorites, onToggle }) {
         <ReadSeriesLink media={media} />
       </div>
     </div>
-    {media.type === "MANGA" && <ChapterList key={media.id} media={media} />}
+    {media.type === "MANGA" && <Suspense fallback={<div className="loading-list" aria-label="Loading chapters" role="status"/>}><ChapterList key={media.id} media={media} /></Suspense>}
     {!related.length&&<MediaCarousel title="You might also like" eyebrow="SIMILAR GENRES" items={catalog.curatedManga.filter(m=>m.id!==media.id&&m.genres.some(g=>media.genres?.includes(g))).slice(0,8)} favorites={favorites} onToggle={onToggle}/>}
     {related.length > 0 && <MediaCarousel title="Related series" eyebrow="CONNECTED WORLDS" items={related} favorites={favorites} onToggle={onToggle} />}
-  </main>;
-}
-
-export function SeriesManagement({ catalog, settings, setSettings }) {
-  const [idInput, setIdInput] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
-  const candidates = useMemo(() => [...new Map([
-    ...settings.customMedia, ...catalog.trendingAnime, ...catalog.popularManga,
-    ...catalog.updatedAnime, ...catalog.updatedManga, ...catalog.curatedManga,
-    ...catalog.trendingManga, ...catalog.newManga,
-  ].map((item) => [item.id, item])).values()], [catalog, settings.customMedia]);
-  const featured = useMemo(() => {
-    const byId = new Map(candidates.map((item) => [item.id, item]));
-    return settings.featuredIds.map((id) => byId.get(id)).filter(Boolean);
-  }, [candidates, settings.featuredIds]);
-  function toggleFeatured(media) {
-    setSettings((current) => ({
-      ...current,
-      featuredIds: current.featuredIds.includes(media.id)
-        ? current.featuredIds.filter((id) => id !== media.id)
-        : [...current.featuredIds, media.id],
-    }));
-    setNotice(`${titleOf(media)} ${settings.featuredIds.includes(media.id) ? "removed from" : "added to"} featured series.`);
-  }
-  async function addById(event) {
-    event.preventDefault();
-    setBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      const media = await fetchAniListMedia(idInput);
-      setSettings((current) => ({
-        ...current,
-        customMedia: [...current.customMedia.filter((item) => item.id !== media.id), media],
-        featuredIds: current.featuredIds.includes(media.id) ? current.featuredIds : [...current.featuredIds, media.id],
-      }));
-      setIdInput("");
-      setNotice(`${titleOf(media)} added to your featured series.`);
-    } catch (requestError) {
-      setError(requestError.message || "Could not add that AniList series.");
-    } finally {
-      setBusy(false);
-    }
-  }
-  return <main className="wrap discovery-listing management-page">
-    <div className="page-banner"><p className="eyebrow"><Settings2 size={14} /> LOCAL SERIES MANAGEMENT</p><h1>Curate the spotlight.</h1><p>Feature or unfeature series without removing them from the AniList catalogue. Changes stay in this browser.</p></div>
-    <form className="discovery-search management-add" onSubmit={addById}><label htmlFor="anilist-series-id">Add series by AniList ID</label><input id="anilist-series-id" inputMode="numeric" pattern="[0-9]+" required value={idInput} onChange={(event) => setIdInput(event.target.value)} placeholder="e.g. 21" /><button className="button button-red" type="submit" disabled={busy}>{busy ? "Adding…" : "Add series"}</button></form>
-    {error && <p className="catalog-error" role="alert">{error}</p>}{notice && <p className="form-status status-success" role="status">{notice}</p>}
-    <section className="management-featured"><div className="discovery-heading"><div><p className="eyebrow">HOMEPAGE ROTATION</p><h2>Featured series · {featured.length}</h2></div></div>
-      {featured.length ? <div className="management-feature-list">{featured.map((media) => <article key={media.id}><MediaImage media={media} /><div><b>{titleOf(media)}</b><small>{media.type} · AniList ID {media.id}</small><label>Collection note<input value={settings.notes[media.id] || ""} maxLength={100} placeholder="Optional editorial note" onChange={(event) => setSettings((current) => ({ ...current, notes: { ...current.notes, [media.id]: event.target.value } }))} /></label></div><button type="button" className="button button-outline" onClick={() => toggleFeatured(media)}>Unfeature</button></article>)}</div> : <p className="media-empty">No featured series yet. Feature an existing series or add one by AniList ID.</p>}
-    </section>
-    <section className="management-candidates"><div className="discovery-heading"><div><p className="eyebrow">AVAILABLE CATALOGUE TITLES</p><h2>Choose what appears.</h2></div></div>
-      <div className="management-list">{candidates.map((media) => <div key={media.id}><span>{titleOf(media)} <small>{media.type}</small></span><button type="button" className="text-link" onClick={() => toggleFeatured(media)}>{settings.featuredIds.includes(media.id) ? "Unfeature" : "Feature"} <ArrowRight size={14} /></button></div>)}</div>
-    </section>
   </main>;
 }
 
 export function DiscoveryRoutes({ catalog: incomingCatalog, loading, error, usingCache, usingFallback, savedAt, refresh }) {
   const catalog = incomingCatalog || EMPTY_CATALOG;
   const { favorites, toggleFavorite } = useFavorites();
-  const [settings, setSettings] = useManagement();
+
   const location = useLocation();
   const page = location.pathname;
+  const {user,loading:checking}=useAuth()
+  const adminPage=page==='/admin'||page==='/manage'
+  const spotlight=useSpotlight(catalog,page==='/'||(adminPage&&user?.admin),Boolean(user?.admin))
+  const {settings}=spotlight
+  if(adminPage)return checking?<main className="wrap discovery-listing">Checking access…</main>:user?.admin?
+    <Suspense fallback={<p role="status">Loading dashboard…</p>}><SeriesManagement catalog={catalog} {...spotlight}/></Suspense>:
+    <main className="wrap discovery-listing"><h1>Administrator access required</h1><Link className="text-link" to={user?'/':'/login'}>{user?'Return home':'Sign in'}</Link></main>
   if (page === "/anime") return <BrowsePage catalog={catalog} favorites={favorites} onToggle={toggleFavorite} type="ANIME" />;
   if (page === "/manga") return <BrowsePage catalog={catalog} favorites={favorites} onToggle={toggleFavorite} type="MANGA" />;
   if (page === "/search") return <SearchPage catalog={catalog} favorites={favorites} onToggle={toggleFavorite} />;
   if (page === "/updates") return <UpdatesPage catalog={catalog} favorites={favorites} onToggle={toggleFavorite} />;
   if (page === "/favorites") return <FavoritesPage favorites={favorites} onToggle={toggleFavorite} />;
-  if (page === "/manage") return <SeriesManagement catalog={catalog} settings={settings} setSettings={setSettings} />;
   if (page.startsWith("/series/")) return <SeriesDetails catalog={catalog} favorites={favorites} onToggle={toggleFavorite} />;
   return <DiscoveryHome catalog={catalog} loading={loading} error={error} usingCache={usingCache} usingFallback={usingFallback} savedAt={savedAt} refresh={refresh} favorites={favorites} onToggle={toggleFavorite} settings={settings} />;
 }
