@@ -1,3 +1,4 @@
+import {Shelf} from './Library'
 import {DeferredImage} from './DeferredImage'
 import {RankingList} from './RankingList'
 import {homeShelves} from '../utils/homeShelves'
@@ -197,7 +198,7 @@ export function DiscoveryHome({ catalog, loading, error, usingCache, usingFallba
       <RankingList items={trending} trending/>
       <ContinueReading key={progress.key} progress={progress}/>
       <Available items={starts} expanded={showAll} setExpanded={setShowAll}/>
-      <div className="split-list"><Updates excluded={excluded}/><RankingList items={ranked}/></div>
+      <div className="split-list"><Updates excluded={excluded} catalog={catalog} favorites={favorites}/><RankingList items={ranked}/></div>
       <div id="popular-manga">
         <MediaCarousel title="Popular manga" items={popular} {...cards} action={{label:"All manga",to:"/manga"}}/>
         <MediaCarousel title="New releases" items={recent} {...cards} action={{label:"Newest",to:"/manga?sort=new"}}/>
@@ -328,17 +329,23 @@ function SearchPage({ catalog, favorites, onToggle }) {
 function UpdatesPage({ catalog, favorites, onToggle }) {
   return <main className="wrap discovery-listing">
     <div className="page-banner"><p className="eyebrow">LATEST AVAILABLE CATALOGUE DATA</p><h1>Recent updates.</h1><p>AniList record updates are shown here; they do not confirm a newly published chapter or episode.</p></div>
-    <Updates/><MediaCarousel title="Manga catalogue updates" eyebrow="RECENTLY EDITED RECORDS" items={catalog.updatedManga} favorites={favorites} onToggle={onToggle} updated />
+    <Updates catalog={catalog} favorites={favorites}/><MediaCarousel title="Manga catalogue updates" eyebrow="RECENTLY EDITED RECORDS" items={catalog.updatedManga} favorites={favorites} onToggle={onToggle} updated />
     <MediaCarousel title="Anime catalogue updates" eyebrow="RECENTLY EDITED RECORDS" items={catalog.updatedAnime} favorites={favorites} onToggle={onToggle} updated />
   </main>;
 }
 
-function FavoritesPage({ favorites, onToggle }) {
+function LibraryPage({ favorites, onToggle }) {
   return <main className="wrap discovery-listing">
-    <div className="page-banner"><p className="eyebrow">YOUR LOCAL SHORTLIST</p><h1>My favorites.</h1><p>Saved on this device. Your list is not sent to AniList.</p></div>
-    {favorites.length
-      ? <div className="discovery-grid">{favorites.map((media) => <MediaCard key={media.id} media={media} favorites={favorites} onToggle={onToggle} />)}</div>
-      : <div className="media-empty"><Heart size={22} /><h2>No favorites saved yet.</h2><p>Tap the heart on a series to keep it close.</p><Link className="button button-red" to="/manga">Explore manga</Link></div>}
+    <div className="page-banner"><h1>My Library</h1></div>
+    <Shelf full/>
+    <section className="shelf" id="favorites" aria-labelledby="favorites-title">
+      <h2 id="favorites-title">Favorites</h2>
+      {favorites.length
+        ? <div className="discovery-grid">{favorites.map(media=>
+            <MediaCard key={media.id} media={media} favorites={favorites} onToggle={onToggle}/>
+          )}</div>
+        : <p>Tap the heart on a series to save it here.</p>}
+    </section>
   </main>;
 }
 
@@ -424,7 +431,7 @@ export function DiscoveryRoutes({ catalog: incomingCatalog, loading, error, usin
   if (page === "/manga") return <BrowsePage catalog={catalog} favorites={favorites} onToggle={toggleFavorite} type="MANGA" />;
   if (page === "/search") return <SearchPage catalog={catalog} favorites={favorites} onToggle={toggleFavorite} />;
   if (page === "/updates") return <UpdatesPage catalog={catalog} favorites={favorites} onToggle={toggleFavorite} />;
-  if (page === "/favorites") return <FavoritesPage favorites={favorites} onToggle={toggleFavorite} />;
+  if (page === "/library") return <LibraryPage favorites={favorites} onToggle={toggleFavorite} />;
   if (page.startsWith("/series/")) return <SeriesDetails catalog={catalog} favorites={favorites} onToggle={toggleFavorite} />;
   return <DiscoveryHome catalog={catalog} loading={loading} error={error} usingCache={usingCache} usingFallback={usingFallback} savedAt={savedAt} refresh={refresh} favorites={favorites} onToggle={toggleFavorite} settings={settings} />;
 }

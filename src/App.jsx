@@ -1,6 +1,5 @@
 import {useEffect} from 'react'
 import {useLocation,NavLink} from 'react-router-dom'
-import {Shelf} from './components/Library'
 import {Home,BookOpen,Library} from 'lucide-react'
 
 import { Navigate, Link, Route, Routes } from "react-router-dom";
@@ -31,19 +30,19 @@ function AppContent() {
   const { catalog, loading, error, usingCache, usingFallback, savedAt, refresh } = useAniListCatalog();
   const discoveryProps = { catalog, loading, error, usingCache, usingFallback, savedAt, refresh };
   return <div id="top" className="min-h-screen bg-ink text-paper">{!reading&&<Header catalog={catalog}/>}<Routes>
-    <Route path="/library" element={<main className="wrap discovery-listing"><h1>My Library</h1><Link className="button button-outline" to="/favorites">Favorites</Link><Shelf full/></main>}/>
+    <Route path="/library" element={<DiscoveryRoutes {...discoveryProps} />} />
     <Route path="/" element={<><DiscoveryRoutes {...discoveryProps} /></>} />
     <Route path="/anime" element={<DiscoveryRoutes {...discoveryProps} />} />
     <Route path="/manga" element={<DiscoveryRoutes {...discoveryProps} />} />
     <Route path="/search" element={<DiscoveryRoutes {...discoveryProps} />} />
     <Route path="/updates" element={<DiscoveryRoutes {...discoveryProps} />} />
-    <Route path="/favorites" element={<DiscoveryRoutes {...discoveryProps} />} />
+    <Route path="/favorites" element={<Navigate to="/library#favorites" replace />} />
     <Route path="/admin" element={<DiscoveryRoutes {...discoveryProps} />} />
     <Route path="/manage" element={<DiscoveryRoutes {...discoveryProps} />} />
     <Route path="/series/:id" element={<DiscoveryRoutes {...discoveryProps} />} />
     <Route path="/read/:chapterId" element={<Suspense fallback={<main className="reader-message" role="status">Opening reader…</main>}><MangaReader /></Suspense>} />
     <Route path="/manga/:id" element={<Navigate to="/manga" replace />} />
-    <Route path="/wishlist" element={<Navigate to="/favorites" replace />} />
+    <Route path="/wishlist" element={<Navigate to="/library#favorites" replace />} />
     <Route path="/login" element={<AuthPage key="login" />} />
     <Route path="/signup" element={<AuthPage key="signup" signup />} />
     <Route path="/account" element={<AuthPage key="account" />} />

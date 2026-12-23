@@ -19,7 +19,7 @@ export function AuthPage({ signup = false }) {
     <p className="eyebrow">YOUR MANGAVERSE</p>
     {loading ? <p role="status">Checking your session...</p> : user ? <>
       <h1 id="account-title">Hello, <em>{user.name}.</em></h1><p className="login-intro">You’re signed in as {user.email}.</p><p>Your account is ready. Chapter availability depends on the provider. Favorites currently stay on this device.</p>
-      <div className="hero-actions"><Link className="button button-red" to="/manga">Explore manga</Link><Link className="button button-outline" to="/favorites">Your favorites</Link></div>
+      <div className="hero-actions"><Link className="button button-red" to="/manga">Explore manga</Link><Link className="button button-outline" to="/library">My Library</Link></div>
       {user.admin&&<Link className="button button-outline" to="/admin">Admin dashboard</Link>}<Shelf full/><button className="button button-outline" disabled={busy} onClick={async () => { setBusy(true); try { await logout(); navigate('/login'); } catch (e) { setError(e.message); } finally { setBusy(false); } }}>Sign out</button>
     </> : <>
       <h1 id="account-title">{signup ? <>Start your <em>next story.</em></> : <>Welcome <em>back.</em></>}</h1>

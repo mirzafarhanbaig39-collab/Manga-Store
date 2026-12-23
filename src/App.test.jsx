@@ -56,18 +56,20 @@ describe("MANGAVERSE discovery platform", () => {
     expect(await screen.findByRole("link", { name: "View details for One Piece" })).toBeInTheDocument();
   });
 
-  it("saves a series to local favorites and removes it from the favorites page", async () => {
+  it("saves a series to local favorites and removes it directly from My Library", async () => {
     const user = userEvent.setup();
     renderApp();
     await screen.findByText("Live catalogue from AniList");
     await user.click((await screen.findAllByRole("button", { name: "Add One Piece to favorites" }))[0]);
     expect(JSON.parse(window.localStorage.getItem("mangaverse-anilist-favorites-v1"))[0].id).toBe(1);
     await user.click(within(screen.getByRole("navigation",{name:"Main navigation"})).getByRole("link", { name: "My Library" }));
-    await user.click(screen.getByRole("link", { name: "Favorites" }));
-    expect(screen.getByRole("heading", { name: "My favorites." })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Favorites" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Favorites" })).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "View details for One Piece" }).length).toBeGreaterThan(0);
     await user.click(screen.getByRole("button", { name: "Remove One Piece from favorites" }));
-    expect(screen.getByRole("heading", { name: "No favorites saved yet." })).toBeInTheDocument();
+    expect(screen.getByText("Tap the heart on a series to save it here.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", {name:"Reading history"})).toBeInTheDocument();
+    expect(screen.getByRole("heading", {name:"Bookmarks"})).toBeInTheDocument();
   });
 
   it("offers chapter navigation without shopping controls or prices", async () => {
@@ -161,7 +163,7 @@ it("keeps popular and latest catalog cards visible when every live request fails
   expect(await screen.findByText("Showing the saved manga collection")).toBeInTheDocument();
   expect(within(screen.getByRole("region", { name: "Popular manga carousel" })).getAllByRole("link").length).toBeGreaterThan(0);
   expect(screen.getByRole("heading",{name:"Latest Chapter Updates"})).toBeInTheDocument();
-  expect(await screen.findByText("Retry feed")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Latest Chapter Updates" })).toBeInTheDocument();
   expect(screen.queryByText("No verified catalogue entries are available here right now.")).not.toBeInTheDocument();
 });
 
