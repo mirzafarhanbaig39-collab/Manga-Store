@@ -48,8 +48,24 @@ test('failed artwork metadata leaves readable chapter links',async({page})=>{
   await page.route('**/api/mangadex/manga?*',route=>route.fulfill({status:503}))
   await page.goto('/updates',{waitUntil:'domcontentloaded'})
   await expect(page.locator('.releases>a')).toHaveCount(3)
-  await expect(page.locator('.release-cover svg')).toHaveCount(3)
+  await expect(page.locator('.release-cover-fallback')).toHaveCount(2)
   await expect(page.locator('.releases>a[href="/read/chapter-one"]')).toHaveCount(1)
+})
+
+test('chapter update and ranking covers share consistent thumbnail dimensions',async({page})=>{
+  await feed(page)
+  await page.route('**/api/mangadex/manga?*',route=>route.fulfill({status:503}))
+  await page.goto('/',{waitUntil:'domcontentloaded'})
+  await page.locator('.split-list').scrollIntoViewIfNeeded()
+  await expect(page.locator('.releases>a').first()).toBeVisible()
+  await expect(page.locator('.ranks .media-image').first()).toBeVisible()
+  const sizes=await page.evaluate(()=>{
+    const update=document.querySelector('.release-cover')?.getBoundingClientRect()
+    const ranked=document.querySelector('.ranks .media-image')?.getBoundingClientRect()
+    return {update:update&&[update.width,update.height],ranked:ranked&&[ranked.width,ranked.height]}
+  })
+  expect(sizes.update).toEqual([44,62])
+  expect(sizes.ranked).toEqual([44,62])
 })
 
 test('filters real feed results by date and followed manga and sorts by title',async({page})=>{

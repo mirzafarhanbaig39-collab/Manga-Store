@@ -5,7 +5,7 @@ import {mediaFor} from './ReadingCover'
 import {getLocalCover} from '../data/seriesArt'
 import {Link} from 'react-router-dom'
 import {BookOpen,ChevronRight} from 'lucide-react'
-import {ArrowDownWideNarrow,Clock3,Heart,TrendingUp} from 'lucide-react'
+import {ArrowDownWideNarrow} from 'lucide-react'
 import mapping from '../data/dex.json'
 
 let cache
@@ -35,10 +35,10 @@ async function latest(signal,offset=0){
 function ReleaseCover({base,media}){
   const [attempt,setAttempt]=useState(0)
   const sources=base?[coverUrl(base),coverUrl(base,512)]:[]
-  if(media)sources.push(getLocalCover(media)||media.coverUrl)
+  if(media)sources.push(getLocalCover(media)||media.coverUrl||media.coverImage?.large||media.coverImage?.medium)
   const src=sources[attempt]
-  return <div className="release-cover" aria-hidden="true">
-    <BookOpen size={18}/>
+  return <div className="release-cover" aria-hidden="true" data-fallback={!src}>
+    {!src&&<span className="release-cover-fallback"><BookOpen size={17}/><b>{media?.displayTitle?.slice(0,1)||'M'}</b></span>}
     {src&&<DeferredImage key={src} src={src} alt=""
       onLoad={e=>e.currentTarget.classList.add('ready')}
       onError={()=>setAttempt(n=>n+1)}/>}
@@ -63,7 +63,10 @@ export function Updates({excluded,catalog={},favorites=[]}){
   const follows=new Set(favorites.map(m=>m.id))
   const allMedia=[...catalog.popularManga||[],...catalog.curatedManga||[],...catalog.trendingManga||[]]
   const mediaById=new Map(allMedia.map(m=>[m.id,m]))
-  const mediaForRow=row=>mediaById.get(row.seriesId)
+  const normalizeTitle=value=>(value||'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
+  const mediaForRow=row=>mediaById.get(row.seriesId)||allMedia.find(media=>[
+    media.displayTitle,media.title?.english,media.title?.romaji,media.title?.native
+  ].some(title=>normalizeTitle(title)===normalizeTitle(row.title)))
   const recentAt=Date.now()-7*86400000
   const filtered=rows?.filter(row=>!excluded?.has(row.mangaId)&&
     (filter==='recent'?Date.parse(row.date)>=recentAt:filter==='popular'?Boolean(mediaForRow(row)):filter==='following'?follows.has(row.seriesId):true))
