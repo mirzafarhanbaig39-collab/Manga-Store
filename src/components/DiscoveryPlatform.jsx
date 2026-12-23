@@ -198,7 +198,7 @@ export function DiscoveryHome({ catalog, loading, error, usingCache, usingFallba
       <RankingList items={trending} trending/>
       <ContinueReading key={progress.key} progress={progress}/>
       <Available items={starts} expanded={showAll} setExpanded={setShowAll}/>
-      <div className="split-list"><Updates excluded={excluded} catalog={catalog} favorites={favorites}/><RankingList items={ranked}/></div>
+      <div className="split-list"><RankingList items={ranked}/></div>
       <div id="popular-manga">
         <MediaCarousel title="Popular manga" items={popular} {...cards} action={{label:"All manga",to:"/manga"}}/>
         <MediaCarousel title="New releases" items={recent} {...cards} action={{label:"Newest",to:"/manga?sort=new"}}/>
@@ -426,7 +426,7 @@ export function DiscoveryRoutes({ catalog: incomingCatalog, loading, error, usin
   const {settings}=spotlight
   if(adminPage)return checking?<main className="wrap discovery-listing">Checking access…</main>:user?.admin?
     <Suspense fallback={<p role="status">Loading dashboard…</p>}><SeriesManagement catalog={catalog} {...spotlight}/></Suspense>:
-    <main className="wrap discovery-listing"><h1>Administrator access required</h1><Link className="text-link" to={user?'/':'/login'}>{user?'Return home':'Sign in'}</Link></main>
+    <main className="wrap discovery-listing"><h1>Administrator access required</h1><Link className="text-link" to="/">Return home</Link></main>
   if (page === "/anime") return <BrowsePage catalog={catalog} favorites={favorites} onToggle={toggleFavorite} type="ANIME" />;
   if (page === "/manga") return <BrowsePage catalog={catalog} favorites={favorites} onToggle={toggleFavorite} type="MANGA" />;
   if (page === "/search") return <SearchPage catalog={catalog} favorites={favorites} onToggle={toggleFavorite} />;

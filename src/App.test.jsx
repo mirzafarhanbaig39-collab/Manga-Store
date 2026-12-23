@@ -75,7 +75,7 @@ describe("MANGAVERSE discovery platform", () => {
   it("offers chapter navigation without shopping controls or prices", async () => {
     renderApp();
     await screen.findByText("Live catalogue from AniList");
-    expect(screen.getAllByRole("link", { name: "Read chapters" }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("link", { name: "Read Now" }).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: /open bag/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/499/)).not.toBeInTheDocument();
   });
@@ -86,15 +86,10 @@ describe("MANGAVERSE discovery platform", () => {
     expect(screen.queryByText("Payment method")).not.toBeInTheDocument();
   });
 
-  it("signs in through the account service without saving passwords in localStorage", async () => {
-    const user = userEvent.setup();
+  it("redirects the removed sign-in and signup pages to discovery", async () => {
     renderApp("/login");
-    expect(await screen.findByRole("heading", { name: /welcome back/i })).toBeInTheDocument();
-    await user.type(screen.getByLabelText("Email address"), "reader@example.com");
-    await user.type(screen.getByLabelText("Password"), "not-a-real-password");
-    await user.click(screen.getByRole("button", { name: "Sign in" }));
-    await waitFor(() => expect(screen.getByText(/signed in as reader@example.com/i)).toBeInTheDocument());
-    expect(window.localStorage.getItem("mangaverse-login")).toBeNull();
+    expect(await screen.findByText("Live catalogue from AniList")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sign in" })).not.toBeInTheDocument();
   });
 
   it("opens AniList-backed series details and displays catalogue facts and relations", async () => {
@@ -148,35 +143,19 @@ describe("MANGAVERSE discovery platform", () => {
     expect(screen.queryByRole("link", { name: /demo store/i })).not.toBeInTheDocument();
   });
 
-  it("links the homepage account invitation to working signup", async () => {
-    const user = userEvent.setup();
+  it("keeps account entry points out of public navigation", async () => {
     renderApp();
-    await user.click(screen.getByRole("link", { name: /create your free account/i }));
-    expect(await screen.findByLabelText("Display name")).toBeInTheDocument();
-    expect(screen.getByLabelText("Confirm password")).toBeInTheDocument();
+    await screen.findByText("Live catalogue from AniList");
+    expect(screen.queryByRole("link", { name: /sign in|my account|create your free account/i })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: /my library/i })).toHaveLength(2);
   });
 });
 
-it("keeps popular and latest catalog cards visible when every live request fails", async () => {
+it("keeps popular catalog cards visible when every live request fails", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 503, json: async () => ({}) })));
   renderApp();
   expect(await screen.findByText("Showing the saved manga collection")).toBeInTheDocument();
   expect(within(screen.getByRole("region", { name: "Popular manga carousel" })).getAllByRole("link").length).toBeGreaterThan(0);
-  expect(screen.getByRole("heading",{name:"Latest Chapter Updates"})).toBeInTheDocument();
-  expect(screen.getByRole("heading", { name: "Latest Chapter Updates" })).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Latest Chapter Updates" })).not.toBeInTheDocument();
   expect(screen.queryByText("No verified catalogue entries are available here right now.")).not.toBeInTheDocument();
-});
-
-it("creates an account through the signup form and keeps passwords out of browser storage", async () => {
-  const user = userEvent.setup();
-  renderApp("/signup");
-  await user.type(await screen.findByLabelText("Display name"), "Reader");
-  await user.type(screen.getByLabelText("Email address"), "reader@example.com");
-  await user.type(screen.getByLabelText("Password"), "test reader password");
-  await user.type(screen.getByLabelText("Confirm password"), "test reader password");
-  await user.click(screen.getByRole("button", { name: "Create account" }));
-  await waitFor(() => expect(screen.getByText(/signed in as reader@example.com/i)).toBeInTheDocument());
-  const registration = globalThis.fetch.mock.calls.find(([url]) => url === "/api/auth/register");
-  expect(registration[1].credentials).toBe("same-origin");
-  expect(window.localStorage.getItem("mangaverse-login")).toBeNull();
 });

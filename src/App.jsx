@@ -3,11 +3,10 @@ import {useLocation,NavLink} from 'react-router-dom'
 import {Home,BookOpen,Library} from 'lucide-react'
 
 import { Navigate, Link, Route, Routes } from "react-router-dom";
-import { ArrowRight, Search, UserRound } from "lucide-react";
+import { ArrowRight, Search } from "lucide-react";
 import { DiscoveryRoutes } from "./components/DiscoveryPlatform.jsx";
 import { useAniListCatalog } from "./hooks/useAniListCatalog.js";
 import { AuthProvider, useAuth } from "./context/AuthContext.jsx";
-import { AuthPage } from "./components/AuthPage.jsx";
 import {lazy,Suspense} from 'react'
 const MangaReader=lazy(()=>import('./components/MangaReader').then(m=>({default:m.MangaReader})))
 import "./reader.css";
@@ -43,14 +42,14 @@ function AppContent() {
     <Route path="/read/:chapterId" element={<Suspense fallback={<main className="reader-message" role="status">Opening reader…</main>}><MangaReader /></Suspense>} />
     <Route path="/manga/:id" element={<Navigate to="/manga" replace />} />
     <Route path="/wishlist" element={<Navigate to="/library#favorites" replace />} />
-    <Route path="/login" element={<AuthPage key="login" />} />
-    <Route path="/signup" element={<AuthPage key="signup" signup />} />
-    <Route path="/account" element={<AuthPage key="account" />} />
+    <Route path="/login" element={<Navigate to="/" replace />} />
+    <Route path="/signup" element={<Navigate to="/" replace />} />
+    <Route path="/account" element={<Navigate to="/library" replace />} />
     <Route path="/privacy" element={<PrivacyPage />} />
     <Route path="/cart" element={<Navigate to="/manga" replace />} />
     <Route path="/checkout" element={<Navigate to="/manga" replace />} />
     <Route path="*" element={<DiscoveryRoutes {...discoveryProps} />} />
-  </Routes>{!reading&&<><Footer/><nav className="dock" aria-label="Quick access">{[['/',Home,'Home'],['/manga',BookOpen,'Browse'],['/search',Search,'Search'],['/library',Library,'Library'],['/account',UserRound,'Profile']].map(([path,Icon,name])=><NavLink key={path} to={path}><Icon size={19}/>{name}</NavLink>)}</nav></>}</div>;
+  </Routes>{!reading&&<><Footer/><nav className="dock" aria-label="Quick access">{[['/',Home,'Home'],['/manga',BookOpen,'Browse'],['/search',Search,'Search'],['/library',Library,'Library']].map(([path,Icon,name])=><NavLink key={path} to={path}><Icon size={19}/>{name}</NavLink>)}</nav></>}</div>;
 }
 
 

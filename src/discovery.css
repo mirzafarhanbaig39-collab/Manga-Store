@@ -318,6 +318,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   scroll-snap-align: start;
 }
 .media-card {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   overflow: hidden;
   border: 1px solid #ffffff12;
@@ -403,7 +405,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   font: 700 7px "Manrope", sans-serif;
   letter-spacing: .08em;
 }
-.media-card-copy { padding: 12px 12px 13px; }
+.media-card-copy { flex: 1; display: flex; flex-direction: column; padding: 12px 12px 13px; }
 .media-card-meta { display: flex; justify-content: space-between; align-items: center; gap: 6px; color: #9ca6b7; font-size: 9px; }
 .media-card-meta > span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .media-rating { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; color: var(--gold); font-size: 9px; }
@@ -447,13 +449,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   align-items: center;
   justify-content: center;
   gap: 6px;
-  margin-top: 8px;
+  margin-top: auto;
+  padding: 0 10px;
   border: 1px solid #ffffff16;
   border-radius: 6px;
   background: transparent;
   color: #aeb6c4;
   cursor: pointer;
-  font-size: 8px;
+  font-size: 12px;
   transition: background .2s, color .2s, border-color .2s;
 }
 .media-add-button:hover { border-color: #ff4d5760; background: #ff4d5712; color: #fff; }

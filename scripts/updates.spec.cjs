@@ -15,8 +15,8 @@ async function feed(page){
     release('unavailable',{isUnavailable:true}),release('empty',{pages:0})
   ]}}))
 }
-for(const [path,width] of [['/',390],['/updates',1440]]){
-  test('update covers load by series and retry broken thumbnails on '+path,async({page})=>{
+for(const [path,width] of [['/updates',390],['/updates',1440]]){
+  test('update covers load by series and retry broken thumbnails on '+width+'px '+path,async({page})=>{
     await page.setViewportSize({width,height:900})
     await feed(page)
     let lookups=0
@@ -52,20 +52,16 @@ test('failed artwork metadata leaves readable chapter links',async({page})=>{
   await expect(page.locator('.releases>a[href="/read/chapter-one"]')).toHaveCount(1)
 })
 
-test('chapter update and ranking covers share consistent thumbnail dimensions',async({page})=>{
+test('chapter update covers share consistent thumbnail dimensions',async({page})=>{
   await feed(page)
   await page.route('**/api/mangadex/manga?*',route=>route.fulfill({status:503}))
-  await page.goto('/',{waitUntil:'domcontentloaded'})
-  await page.locator('.split-list').scrollIntoViewIfNeeded()
-  await expect(page.locator('.releases>a').first()).toBeVisible()
-  await expect(page.locator('.ranks .media-image').first()).toBeVisible()
-  const sizes=await page.evaluate(()=>{
-    const update=document.querySelector('.release-cover')?.getBoundingClientRect()
-    const ranked=document.querySelector('.ranks .media-image')?.getBoundingClientRect()
-    return {update:update&&[update.width,update.height],ranked:ranked&&[ranked.width,ranked.height]}
-  })
-  expect(sizes.update).toEqual([44,62])
-  expect(sizes.ranked).toEqual([44,62])
+  await page.goto('/updates',{waitUntil:'domcontentloaded'})
+  await expect(page.locator('.releases>a')).toHaveCount(3)
+  await expect(page.locator('.release-cover')).toHaveCount(3)
+  const sizes=await page.locator('.release-cover').evaluateAll(items=>items.map(el=>[el.getBoundingClientRect().width,el.getBoundingClientRect().height]))
+  expect(sizes.length).toBeGreaterThan(0)
+  expect(new Set(sizes.map(size=>size.join('x'))).size).toBe(1)
+  expect(sizes[0]).toEqual([44,62])
 })
 
 test('filters real feed results by date and followed manga and sorts by title',async({page})=>{

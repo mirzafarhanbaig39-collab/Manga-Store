@@ -44,7 +44,7 @@ export function FavoriteButton({ media, favorites, onToggle }) {
 
 export function ReadSeriesLink({ media }) {
   const lang=new URLSearchParams(useLocation().search).get('lang')
-  return <Link className="media-add-button" to={`/series/${media.id}${media.type === "MANGA" ? (lang?"?lang="+encodeURIComponent(lang):"")+"#chapters" : ""}`}>{media.type === "MANGA" ? "Read chapters" : "Explore anime"}</Link>;
+  return <Link className="media-add-button" to={`/series/${media.id}${media.type === "MANGA" ? (lang?"?lang="+encodeURIComponent(lang):"")+"#chapters" : ""}`}>{media.type === "MANGA" ? "Read Now" : "Explore anime"}</Link>;
 }
 
 export function MediaCard({ media, favorites, onToggle, updated = false }) {

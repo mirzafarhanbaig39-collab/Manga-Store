@@ -1,7 +1,6 @@
 import {useEffect,useState,useRef} from 'react'
 import {Link,NavLink,useLocation} from 'react-router-dom'
-import {Menu,X,Sun,UserRound,ChevronDown,Library} from 'lucide-react'
-import {useAuth} from '../context/AuthContext'
+import {Menu,X,Sun,ChevronDown,Library} from 'lucide-react'
 import {read,save} from '../components/Library'
 import {TitleSearch} from '../components/TitleSearch'
 
@@ -10,7 +9,6 @@ function Brand(){
 }
 
 export function Header({catalog}){
-  const {user}=useAuth()
   const [theme,setTheme]=useState(()=>read('mv-theme','dark'))
   const [menu,toggle]=useState(false)
   const [discover,show]=useState(false)
@@ -39,19 +37,17 @@ export function Header({catalog}){
       <TitleSearch catalog={catalog} close={close}/>
       <div className="mast-tools">
         <button aria-label={'Theme '+theme+'. Switch theme'} onClick={()=>setTheme(({dark:'light',light:'amoled',amoled:'dark'})[theme]||'dark')}><Sun size={18}/></button>
-        <Link aria-label={user?'My account':'Sign in'} to={user?'/account':'/login'}><UserRound size={19}/><span>{user?'Account':'Sign in'}</span></Link>
       </div>
     </div>
   </header>
 }
 
 export function Footer(){
-  const {user}=useAuth()
   return <footer className="endcap"><div className="wrap">
     <nav aria-label="Manga by initial"><strong>Manga A–Z</strong>{[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(letter=>
       <Link key={letter} to={'/manga?sort=title&letter='+letter}>{letter}</Link>)}</nav>
     <div><Brand/><Link to="/library">My Library</Link><Link to="/privacy">Privacy</Link>
-      {!user&&<Link to="/signup">Create your free account</Link>}<a href="#top">Back to top ↑</a></div>
+<a href="#top">Back to top ↑</a></div>
     <p>© 2026 MangaVerse · Catalogue by AniList · Chapter listings from MangaDex. Publisher and regional restrictions apply.</p>
   </div></footer>
 }
